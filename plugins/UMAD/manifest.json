@@ -1,0 +1,13 @@
+{
+  "id": "umad",
+  "name": "妖星乱舞绝境战",
+  "shortName": "绝妖星",
+  "version": "1.0.0",
+  "api": 2,
+  "type": "script",
+  "changes": "包含 P1 至 P5、国服判定规则、阶段地图与预设标点。P3 水火及两种暴雷仅在结算时显示范围，修复黑洞结算后残留的连线。",
+  "author": "WhatHappen",
+  "zone": "553",
+  "fflogs": [1085],
+  "sources": ["act", "fflogs"]
+}

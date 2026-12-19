@@ -1,0 +1,8 @@
+{
+  "center": [100, 100],
+  "radius": 20,
+  "casts": [
+    {"skill":"FF01", "label":"场中钢铁", "r":10},
+    {"skill":"FF02", "label":"场中月环", "r":20, "rIn":8}
+  ]
+}

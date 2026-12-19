@@ -1,0 +1,13 @@
+{
+  "id": "training",
+  "type": "config",
+  "version": "1.0.0",
+  "api": 2,
+  "name": "模拟训练场",
+  "shortName": "训练场",
+  "author": "WhatHappen",
+  "zone": "FFFFFE",
+  "fflogs": [9999998],
+  "sources": ["act", "fflogs"],
+  "changes": "示例包含场中圆形与环形读条，使用虚构场景编号。"
+}

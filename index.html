@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+  <meta charset="utf-8" /><title>WhatHappen 2.0.0 · FF14 复盘</title>
+  <link rel="icon" href="assets/whathappen_icon.ico" />
+  <style>
+    :root,
+    :root[data-theme='dark'] {
+      color-scheme: dark;
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-2: #18181b;
+      --surface-hover: #242429;
+      --border: #26262a;
+      --border-strong: #3f3f46;
+      --text: #fafafa;
+      --text-sub: #a1a1aa;
+      --muted: #71717a;
+      --accent: #fafafa;
+      --accent-fg: #09090b;
+      --danger: #f87171;
+      --danger-border: rgba(248, 113, 113, 0.42);
+      --danger-bg: rgba(248, 113, 113, 0.1);
+      --warn: #fbbf24;
+      --shadow: 0 14px 34px rgba(0, 0, 0, 0.56);
+    }
+    :root[data-theme='light'] {
+      color-scheme: light;
+      --bg: #f4f4f5;
+      --surface: #ffffff;
+      --surface-2: #fafafa;
+      --surface-hover: #ececef;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #09090b;
+      --text-sub: #52525b;
+      --muted: #71717a;
+      --accent: #09090b;
+      --accent-fg: #ffffff;
+      --danger: #dc2626;
+      --danger-border: rgba(220, 38, 38, 0.36);
+      --danger-bg: rgba(220, 38, 38, 0.07);
+      --warn: #d97706;
+      --shadow: 0 12px 30px rgba(9, 9, 11, 0.14);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      color: var(--text);
+      background: var(--bg);
+      margin: 0 auto;
+      max-width: 1412px;
+      padding: 12px 16px 24px;
+      overflow-y: scroll;
+      font:
+        14px/1.45 'Segoe UI',
+        'Microsoft YaHei',
+        -apple-system,
+        BlinkMacSystemFont,
+        sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    nav {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      margin: 8px 0;
+      flex-wrap: wrap;
+    }
+    nav.topbar {
+      margin-top: 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    button,
+    select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    select {
+      padding-right: 10px;
+    }
+    button:hover,
+    select:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    button.on {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.on:hover {
+      opacity: 0.9;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .stage {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      margin: 6px 0;
+    }
+    canvas {
+      display: block;
+      width: 1380px;
+      max-width: 100%;
+      aspect-ratio: 1380 / 850;
+      height: auto;
+      cursor: default;
+      border-radius: 10px;
+    }
+    #zoomMap {
+      position:absolute; right:calc(50% - min(25px,1.81%)); bottom:12%;
+      background:var(--surface); color:var(--text); border:1px solid var(--border-strong);
+      height:34px; padding:0 8px; display:flex; gap:6px; align-items:center; z-index:2;
+      box-shadow:0 2px 8px #0003; border-radius:9px;
+    }
+    #zoomMap:hover, #zoomMap[aria-pressed=true] { background:var(--accent);color:var(--accent-fg) }
+    #zoomMap.expanded { top:12px; right:calc(50% - min(678px,49%)); bottom:auto }
+    #zoomMap span:empty {display:none}
+    canvas.selecting {cursor:crosshair!important;touch-action:none}
+    nav.controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      gap: 8px;
+    }
+    input[type='range'] {
+      flex: 1;
+      height: 4px;
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--border-strong);
+      border-radius: 99px;
+      outline: none;
+      cursor: pointer;
+      margin: 0 6px;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 0 1px var(--border-strong);
+      cursor: pointer;
+    }
+    input[type='range']::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      cursor: pointer;
+    }
+    .time-jump {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 9px 0 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .time-jump:focus-within {
+      border-color: var(--accent);
+    }
+    #timeJump {
+      width: 52px;
+      height: 26px;
+      padding: 0 5px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      outline: none;
+    }
+    #timeJump:hover,
+    #timeJump:focus {
+      background: var(--surface-hover);
+    }
+    #timeJump.invalid {
+      color: var(--danger);
+    }
+    .time-sep {
+      color: var(--muted);
+      user-select: none;
+    }
+    #timeTotal {
+      color: var(--text-sub);
+      user-select: none;
+    }
+    #status {
+      margin-left: auto;
+      color: var(--text-sub);
+      font-size: 12.5px;
+      padding: 0 6px;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    #status .status-fail {
+      color: var(--danger);
+      font-weight: 600;
+    }
+    #chapters {
+      gap: 6px;
+      margin: 6px 0;
+    }
+    #chapters [role="group"] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #chapters .mechanisms:not(:empty) {
+      border-left: 1px solid var(--border-strong);
+      padding-left: 12px;
+      margin-left: 6px;
+    }
+    #chapters .mechanisms button[aria-current] {
+      color: var(--text);
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+    #chapters [role="group"][hidden],
+    #chapters:empty {
+      display: none;
+    }
+    #chapters button {
+      height: 28px;
+      font-size: 12.5px;
+      padding: 0 10px;
+      border-radius: 6px;
+      color: var(--text-sub);
+    }
+    #chapters button:hover {
+      color: var(--text);
+    }
+    #chapters button.phase {
+      color: var(--text);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+    #chapters button.phase.on {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    #chapters button.issue {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+    #chapters button.issue:hover {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+    #lineReview {
+      margin-top: 8px;
+      height: 124px;
+      overflow-y: auto;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-sub);
+      font-size: 13px;
+      line-height: 1.6;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+    #lineReview .log-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 1px 4px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    #lineReview .log-row:hover {
+      background: var(--surface-hover);
+    }
+    #lineReview .log-row.sub {
+      padding-left: 16px;
+    }
+    #lineReview .log-time {
+      flex: none;
+      width: 44px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+    #lineReview .log-msg {
+      flex: 1;
+      min-width: 0;
+    }
+    #lineReview strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    #lineReview .wrong {
+      color: var(--danger);
+    }
+    #lineReview .check {
+      color: var(--warn);
+    }
+    #lineReview .log-empty {
+      color: var(--muted);
+      padding: 2px 4px;
+    }
+    #effects {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+      padding: 8px 4px 0;
+      word-break: break-word;
+    }
+    small {
+      color: var(--muted);
+    }
+
+    /* Compact Buff Hover / Click Tooltip */
+    #buffTip {
+      position: fixed;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      line-height: 1.3;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 300px;
+    }
+    #buffTip.open {
+      display: inline-flex;
+    }
+    #buffTip img {
+      width: 18px;
+      height: 24px;
+      flex: none;
+      border-radius: 2px;
+    }
+    #buffTip .tip-name {
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #buffTip .tip-time {
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+      margin-left: 2px;
+    }
+    #buffTip .tip-time.urgent {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    /* Overflow Buff Popover (compact grid + click-for-detail) */
+    #buffPopover {
+      position: fixed;
+      z-index: 50;
+      display: none;
+      width: 268px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    #buffPopover.open {
+      display: block;
+    }
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .pop-head span {
+      color: var(--text);
+    }
+    .pop-close {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 5px;
+      font-size: 15px;
+    }
+    .pop-close:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+    .pop-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      padding: 8px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .pop-item {
+      height: auto;
+      padding: 4px 2px 3px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .pop-item:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .pop-item.active {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+    .pop-item img {
+      width: 18px;
+      height: 24px;
+      display: block;
+    }
+    .pop-fallback {
+      width: 18px;
+      height: 24px;
+      border-radius: 3px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pop-dur {
+      font-size: 10.5px;
+      line-height: 1;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+    }
+    .pop-dur.urgent {
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .pop-detail {
+      border-top: 1px solid var(--border);
+      padding: 8px 10px;
+      background: var(--surface-2);
+      font-size: 12.5px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
+    .pop-detail img {
+      width: 18px;
+      height: 24px;
+      flex: none;
+    }
+    .pop-detail strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .pop-detail .d-time {
+      margin-left: auto;
+      color: var(--text-sub);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pop-detail .d-time.urgent {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    /* Modal Dialogs (Waymarks / Export / Parse Log) */
+    #wayDialog,
+    #exportDialog,
+    #inputDialog {
+      background: var(--surface);
+      color: var(--text);
+      width: min(510px, 90vw);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    #wayDialog::backdrop,
+    #exportDialog::backdrop,
+    #inputDialog::backdrop {
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(2px);
+    }
+    #wayDialog h3,
+    #exportDialog h3,
+    #inputDialog h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    #wayDialog input {
+      width: 100%;
+      min-width: 0;
+      height: 34px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 9px;
+      font: inherit;
+      font-size: 13px;
+    }
+    #wayGrid {
+      display: grid;
+      grid-template-columns: 30px 1fr 1fr 16px 30px 1fr 1fr;
+      gap: 7px;
+      align-items: center;
+      margin: 14px 0;
+    }
+    #wayGrid b {
+      text-align: center;
+      font-size: 13px;
+    }
+    #wayDialog select {
+      max-width: 100%;
+    }
+    #wayNotice {
+      color: var(--danger);
+      min-height: 1.3em;
+      font-size: 13px;
+    }
+    #wayDialog nav {
+      margin-top: 12px;
+    }
+    #exportDialog .export-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    #exportDialog .export-item {
+      width: 100%;
+      height: auto;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+      text-align: left;
+    }
+    #exportDialog .export-item:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    #exportDialog .export-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    #exportDialog .export-item small {
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    #exportDialog nav {
+      margin: 12px 0 0;
+      justify-content: flex-end;
+    }
+    #inputDialog .modal-card {
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      margin: 12px 0;
+    }
+    #inputDialog .modal-card strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    #inputDialog .modal-card small {
+      display: block;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    #inputDialog input,
+    #inputDialog select {
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    #inputDialog .modal-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    #inputDialog .modal-card-head strong {
+      margin-bottom: 0;
+    }
+    #inputDialog .ff-auth {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #inputDialog .ff-badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--surface-hover);
+      color: var(--text-sub);
+    }
+    #inputDialog .ff-badge.ok {
+      color: #10b994;
+      background: rgba(16, 185, 148, 0.14);
+    }
+    #inputDialog .ff-auth button {
+      height: 26px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+    #inputDialog .modal-card nav {
+      margin: 2px 0 0;
+    }
+    #selectInput[hidden],
+    #inputDialog [hidden] {
+      display: none;
+    }
+    #inputMsg {
+      min-height: 1.4em;
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--text-sub);
+      overflow-wrap: anywhere;
+    }
+    #inputDialog > nav {
+      margin: 14px 0 0;
+      justify-content: flex-end;
+    }
+    #selectInput {
+      font-weight: 600;
+    }
+  </style>
+  <dialog id="inputDialog">
+    <h3>解析日志</h3>
+    <section class="modal-card">
+      <strong>选择本地日志</strong>
+      <nav>
+        <button id="useFile" type="button">选择本地日志文件</button>
+        <input id="actFile" type="file" accept=".log,.txt" hidden />
+      </nav>
+    </section>
+    <section class="modal-card">
+      <div class="modal-card-head">
+        <strong>解析 FFLogs 链接</strong>
+        <span class="ff-auth">
+          <span id="fflogsAuthBadge" class="ff-badge">未登录</span>
+          <button id="fflogsAuthBtn" type="button">登录 FFLogs</button>
+        </span>
+      </div>
+      <input id="reportUrl" placeholder="https://cn.fflogs.com/reports/…" autocomplete="off" />
+      <select id="remoteFight" aria-label="FFLogs 战斗" hidden></select>
+      <nav>
+        <button id="getFights" type="button">读取战斗列表</button>
+        <button class="on" id="openFight" type="button" hidden>打开整场</button>
+      </nav>
+    </section>
+    <div id="inputMsg" role="status"></div>
+    <nav><button id="closeInput" type="button">关闭</button></nav>
+  </dialog>
+  <nav class="topbar">
+    <button id="selectInput" hidden>解析日志</button>
+    <select id="pulls" aria-label="战斗场次">
+      <option value="auto">跟随最新战斗</option></select
+    ><span id="status">读取日志中…</span
+    ><button id="wayEdit">标点</button><button id="exportMenu">导出</button>
+  </nav>
+  <nav id="chapters" aria-label="阶段与机制跳转"></nav>
+  <div class="stage">
+    <canvas width="1380" height="850"></canvas>
+    <button id="zoomMap" type="button" title="框选放大地图" aria-label="框选放大地图" aria-pressed="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path id="zoomPlus" d="M10 7v6"/></svg><span></span>
+    </button>
+  </div>
+  <nav class="controls">
+    <div class="time-jump" title="点击输入时间后按回车跳转（支持 1200 → 12:00、357 → 3:57、0240 → 2:40）">
+      <input
+        id="timeJump"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        spellcheck="false"
+        value="0:00"
+        aria-label="当前时间，可输入快捷跳转"
+      /><span class="time-sep">/</span><span id="timeTotal">0:00</span>
+    </div>
+    <button id="play" class="on">播放</button><button id="back">−5s</button><button id="next">+5s</button
+    ><input id="bar" type="range" min="0" step="50" value="0" /><select id="rate" aria-label="播放倍速">
+      <option value="0.25">0.25x</option>
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option>
+      <option value="1.5">1.5x</option>
+      <option value="2">2x</option></select
+    ><button id="aoes" class="on">机制</button><button id="trail" class="on">轨迹</button>
+  </nav>
+  <section id="lineReview"></section>
+  <div id="effects"></div>
+  <div id="buffTip" role="tooltip"></div>
+  <div id="buffPopover" role="dialog" aria-label="更多状态"></div>
+  <dialog id="wayDialog">
+    <h3>场地标点组</h3>
+    <small id="wayInfo"></small>
+    <nav>
+      <select id="waySelect" aria-label="标点组"></select>
+      <select id="wayMode" aria-label="绘制模式">
+        <option value="auto">日志优先，补齐缺失</option>
+        <option value="only">仅用所选组</option>
+        <option value="log">仅用日志</option>
+      </select>
+    </nav>
+    <input id="wayName" placeholder="输入新组名另存，沿用自定义组名则更新" aria-label="组名" maxlength="32" />
+    <div id="wayGrid"></div>
+    <nav><button id="wayCopy">填入当前日志坐标</button><button id="wayDelete">删除自定义组</button></nav>
+    <div id="wayNotice" role="status"></div>
+    <nav><button class="on" id="wayApply">保存并应用</button><button id="wayCancel">取消</button></nav>
+  </dialog>
+  <dialog id="exportDialog">
+    <h3>导出</h3>
+    <small id="exportInfo"></small>
+    <div class="export-list">
+      <button id="export" class="export-item" type="button">
+        <span class="export-title">导出片段</span>
+      </button>
+      <button id="full" class="export-item" type="button">
+        <span class="export-title">导出整场</span>
+      </button>
+      <button id="save" class="export-item" type="button">
+        <span class="export-title">导出缩略图</span>
+      </button>
+    </div>
+    <nav><button id="exportCancel" type="button">关闭</button></nav>
+  </dialog>
+  <script src="view.js"></script>
+  <script src="player.js"></script>
+  <script src="settings.js"></script>
+  <script src="connections.js"></script>
+  <script src="plugin-panel.js"></script>
+</html>

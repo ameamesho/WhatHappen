@@ -1,0 +1,6 @@
+{
+  "rooms": [
+    {"platform":"discord","room":"CHANNEL_ID","admins":["USER_ID"]},
+    {"platform":"oopz","room":"ROOM_ID","admins":["USER_ID"]}
+  ]
+}

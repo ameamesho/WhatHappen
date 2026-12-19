@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-400 -400 800 800" width="1000" height="1000">
+<defs>
+<radialGradient id="wash"><stop stop-color="#383245"/><stop offset=".77" stop-color="#242439"/><stop offset="1" stop-color="#171b2b"/></radialGradient>
+<pattern id="tile" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M0 0H80V80H0Z M40 0L80 40 40 80 0 40Z" fill="none" stroke="#b59a7c" stroke-opacity=".12"/></pattern>
+<g id="arc" stroke="#c49f77" fill="none"><path d="M-153 -370Q0 -277 153 -370L0 -302Z M-112 -354L0 -395 112 -354 M-55 -376L0 -338 55 -376"/><path opacity=".28" d="M-152 -370Q48 -174 0 0Q-48 -174 152 -370 M0 -375V0"/><path d="M-8 -366L0 -390 8 -366 0 -350Z" fill="#ceaf7e"/></g>
+</defs>
+<circle r="399" fill="url(#wash)" stroke="#d4ae80" stroke-width="2"/><circle r="395" fill="url(#tile)"/>
+<g opacity=".65"><use href="#arc" transform="rotate(0)"/><use href="#arc" transform="rotate(45)"/><use href="#arc" transform="rotate(90)"/><use href="#arc" transform="rotate(135)"/><use href="#arc" transform="rotate(180)"/><use href="#arc" transform="rotate(225)"/><use href="#arc" transform="rotate(270)"/><use href="#arc" transform="rotate(315)"/></g>
+<g stroke="#d1b78d" fill="none" opacity=".45"><circle r="391"/><circle r="360"/><circle r="300" stroke-dasharray="3 8"/><circle r="200"/><circle r="100"/><circle r="24"/><path d="M-400 0H400M0 -400V400"/></g>
+</svg>
