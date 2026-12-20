@@ -7,7 +7,7 @@ export function indexMechanics(events) {
     completions = new Map(),
     members = new Map()
   for (const e of events) {
-    if (e.type !== 'begincast' && e.type !== 'cast' && e.abilityGameID !== 0xbabe) continue
+    if (e.type !== 'begincast' && e.type !== 'cast' && ![0xbaaa,0xbabe].includes(e.abilityGameID)) continue
     const key = [e.sourceID, e.sourceInstance ?? 0, e.abilityGameID].join(':')
     if (e.type === 'begincast') pending.set(key, e)
     if (e.type === 'cast') {
@@ -21,7 +21,7 @@ export function indexMechanics(events) {
       pending.delete(key)
     }
     if (
-      e.abilityGameID === 0xbabe &&
+      [0xbaaa,0xbabe].includes(e.abilityGameID) &&
       (e.type === 'calculateddamage' || e.type === 'damage') &&
       e.packetID != null
     ) {

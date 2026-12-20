@@ -1,5 +1,5 @@
 // ACT 29 marker codes. Each row is one BAFC resolution, starting at Kefka clockwise.
-const plan = [
+export const plan = [
   [[0], [0, 1]],
   [
     [0, 1, 2],
@@ -49,10 +49,10 @@ function assignment(n, active, states, party, t) {
   return {}
 }
 
-export function checkLines(p, party, set, wave, round, step) {
+export function checkLines(p, party, set, wave, round, step, overrides = {}) {
   const start = set[0][0],
     t = wave.at(-1)[0],
-    expected = plan[round - 1]?.[step - 1]
+    expected = overrides[round + "." + step] ?? plan[round - 1]?.[step - 1]
   const anchor = p.encounter.anchors.find((a) => a.start <= start && a.end >= start)
   const uncertain = (reason) => ({ lines: [], reason })
   if (!anchor || p.encounter.anchors.indexOf(anchor) !== round - 1)
@@ -142,4 +142,29 @@ export function checkLines(p, party, set, wave, round, step) {
       }
     })
   return { lines }
+}
+
+export function assessLines({p, party, set, wave, round, step, overrides, counts, job, actual}) {
+  const repeated = [...counts].filter(([, sources]) => sources.size > 1)
+  const { lines, reason } = checkLines(p, party, set, wave, round, step, overrides)
+  const wrong = lines.filter((l) => l.mismatch)
+  const warn = repeated.length > 0 || wrong.length > 0 || lines.some((l) => l.extra.length)
+  const detail = wrong.length
+    ? wrong.map((l) => l.summary).join(' / ')
+    : lines
+        .filter((l) => l.extra.length)
+        .map((l) => l.summary)
+        .join(' / ')
+  const summary = repeated.length
+    ? '重复命中 ' + repeated.map(([id, sources]) => job(id) + ' ×' + sources.size).join('、') +
+      (detail ? ' · ' + detail : '')
+    : detail || actual
+  const start = set[0][0]
+  return {
+    summary,
+    fields: {
+      warn, lines, reason, repeat: repeated.length > 0,
+      afterDeath: p.deaths.some((d) => d.t >= start && d.t < wave[0][0]),
+    },
+  }
 }

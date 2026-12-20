@@ -19,7 +19,7 @@ function encodeRing(indices){
  const header=Buffer.concat([word(576),word(576),Buffer.from([8,3,0,0,0])])
  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('PLTE',Buffer.from(colors)),chunk('tRNS',Buffer.from(alpha)),chunk('IDAT',deflateSync(indices,{level:9})),chunk('IEND',Buffer.alloc(0))])
 }
-import { CdpBrowser } from './cdp-client.mjs'
+import { CdpBrowser } from '../cdp-client.mjs'
 function paint() {
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=576
@@ -76,13 +76,12 @@ function paint() {
    }
    lines.push(String.fromCharCode(...row))
  }
- return {indexed:btoa(lines.join('')),rgba:canvas.toDataURL().split(',')[1]}
+ return btoa(lines.join(''))
 }
 const b=new CdpBrowser()
 try{
  await b.launch({scaleFactor:1})
- const png=await b.evaluate('('+paint.toString()+')()')
- fs.mkdirSync(new URL('./assets/',import.meta.url),{recursive:true})
- fs.writeFileSync(new URL('./assets/target-ring.png',import.meta.url),encodeRing(Buffer.from(png.indexed,'base64')))
- fs.writeFileSync(new URL('./assets/target-ring-rgba.png',import.meta.url),Buffer.from(png.rgba,'base64'))
+ const indexed=await b.evaluate('('+paint.toString()+')()')
+ fs.mkdirSync(new URL('../assets/',import.meta.url),{recursive:true})
+ fs.writeFileSync(new URL('../assets/target-ring.png',import.meta.url),encodeRing(Buffer.from(indexed,'base64')))
 }finally{await b.close()}

@@ -1,18 +1,28 @@
+import { resolveRules } from './solutions/defaults.mjs'
 import encounter from './mechanics/umad.mjs'
 import { waveRoles } from './mechanics/umad-roles.mjs'
 import * as report from './fflogs.mjs'
 
 export default {
   ...encounter,
+  configureSolution({ enabled = true, patch } = {}) {
+    const rules = enabled ? resolveRules(patch) : null
+    return {
+      inferRoles: enabled ? waveRoles : undefined,
+      rememberRoles: enabled ? encounter.rememberRoles : undefined,
+      analyze: (p, party) => encounter.analyze(p, party, rules),
+      review: (p, party, badges) => encounter.review(p, party, badges, rules),
+    }
+  },
   display: {name: '绝妖星', phaseLabels: {3: 'P3 · 仅显示有记录的黑洞', 4: 'P4 · 大十字'}},
   icons(p, needed, add) {
     if (p.anchors?.length) needed.add(17)
     for (const { label } of p.badges || [])
       if (/^[1-8]$/.test(label)) add('mj' + label, 'Mj-' + label + '.webp')
   },
-  layers({anchors = [], holes = []}, from) {
+  layers({anchors = [], holes = [], towers}, from) {
     const visible = list => from == null ? list : list.filter(item => item.end >= from)
-    return { anchors: visible(anchors), holes: visible(holes) }
+    return { anchors: visible(anchors), holes: visible(holes), ...(from == null && towers && {towers}) }
   },
   clipStart(r, warning) {
     return warning?.lines

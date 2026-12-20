@@ -4,6 +4,8 @@
 
 第六阶段交付到模拟训练场示例为止。FRU 尚未接入。启动第七阶段前，先确认获得授权的 ACT 与 FFLogs 样本、版本、攻略和职能约定。不要沿用 UMAD 的场心、区域编号、阶段边界、头标偏移或优先级。不能从战斗名称推测 FFLogs 的 encounterID。
 
+绝妖星 1.1.0 的默认解法与判错在 plugins/UMAD/solutions，补丁格式和两种模式的验收步骤见 [插件开发](插件开发.md#仅看机制和解法补丁)。
+
 ### 建议的第一次提交
 
 1. 读根目录 AGENTS.md 和 [插件开发](插件开发.md)。运行 `.\runtime\node.exe tests/test-store.mjs --browser`，确认本机具备运行时、独立临时状态和浏览器。

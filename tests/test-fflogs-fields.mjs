@@ -66,7 +66,8 @@ for (const file of process.argv.slice(2)) {
   assert.ok(warnings.length <= 1)
   if (d.fight.kill) {
     assert.equal(r.chapters.length, 24)
-    assert.equal(r.towers.length, 16)
+    assert.equal(r.towers.filter(b => b.skill !== 'BAAA').length, 16)
+    assert.equal(r.towers.filter(b => b.skill === 'BAAA' && b.required === 1).length, 4)
     assert.equal(r.events.filter((e) => e.towerWave && e.plan).length, 8)
     assert.equal(r.aoes.filter((e) => e.skill === 'BAC2').length, 12)
     for (const [key, n] of Object.entries({ arrow: 16, pool: 8, flood: 16, exaflare: 84 })) {

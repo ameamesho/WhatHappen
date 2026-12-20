@@ -1,8 +1,10 @@
+import { kefkaAoes } from './kefka.mjs'
 // All times are ACT timestamps. Keep marker assignments distinct from actual hit recipients.
 import { collectFields, fieldAoes } from './element-fields.mjs'
 import { collectCross, checkCross } from './grandcross.mjs'
-import { checkLines } from './blackholes.mjs'
-import { checkP1, collectP1 } from './umad-p1.mjs'
+import { defaults } from '../solutions/defaults.mjs'
+import { assessLines } from '../solutions/blackholes.mjs'
+import { checkP1, collectP1, waveTowers } from './umad-p1.mjs'
 import { checkP2, collectP2 } from './umad-p2.mjs'
 import { p3Impacts } from './p3-impacts.mjs'
 import { checkP3, collectP3 } from './umad-p3.mjs'
@@ -278,7 +280,7 @@ function group(rows, gap = 180) {
   return waves
 }
 const chinese = ['一', '二', '三', '四', '五', '六', '七', '八']
-export function analyze(p, party) {
+export function analyze(p, party, rules = defaults) {
   const a = p.encounter
   const events = [],
     holes = [],
@@ -299,8 +301,10 @@ export function analyze(p, party) {
   }
   for (const [t, phase] of p.phases)
     entry(t, 'P' + phase, ['', '凯夫卡', '遗弃', '双目标', '大十字', '最终阶段'][phase], { phase })
-  checkP1(p, party, entry, badge)
-  checkP2(p, party, entry, badges)
+  if (rules) checkP1(p, party, entry, badge)
+  else for (const [t, skill, id] of a.p1Damage ?? [])
+    if (find(id)) entry(t, skill + ' · 命中', job(id))
+  checkP2(p, party, entry, badges, rules)
   for (const [id, name] of Object.entries(labels)) {
     const waves = group(hits(id))
     waves.forEach((rows, i) => {
@@ -331,7 +335,7 @@ export function analyze(p, party) {
     a.holes.map((h) => [h.start, h]),
     1800,
   )
-  checkP3(p, party, entry, badge, group, sets)
+  checkP3(p, party, entry, badge, group, sets, rules)
   sets.forEach((set, i) => {
     const start = set[0][0],
       round = i + 1
@@ -366,41 +370,15 @@ export function analyze(p, party) {
         if (!counts.has(id)) counts.set(id, new Set())
         counts.get(id).add(hole)
       }
-      const repeated = [...counts].filter(([, sources]) => sources.size > 1)
-      const { lines, reason } = checkLines(p, party, set, wave, round, j + 1)
-      const wrong = lines.filter((l) => l.mismatch)
-      const warn = repeated.length > 0 || wrong.length > 0 || lines.some((l) => l.extra.length)
-      const detail = wrong.length
-        ? wrong.map((l) => l.summary).join(' / ')
-        : lines
-            .filter((l) => l.extra.length)
-            .map((l) => l.summary)
-            .join(' / ')
-      entry(
-        wave.at(-1)[0],
-        '黑洞 ' + round + ' · 第' + (j + 1) + '次',
-        repeated.length
-          ? '重复命中 ' +
-              repeated.map(([id, sources]) => job(id) + ' ×' + sources.size).join('、') +
-              (detail ? ' · ' + detail : '')
-          : detail ||
-              wave
-                .map(([tt, id]) => {
-                  const state = a.states.find(
-                    (b) => b.id === id && ['154C', '154D'].includes(b.key) && Math.abs(b.t - tt) < 700,
-                  )
-                  return job(id) + (state ? '·' + effects[state.key] : '')
-                })
-                .join('  '),
-        {
-          since: start,
-          warn,
-          lines,
-          reason,
-          repeat: repeated.length > 0,
-          afterDeath: p.deaths.some((d) => d.t >= start && d.t < t),
-        },
-      )
+      const actual = wave.map(([tt, id]) => {
+        const state = a.states.find(b => b.id === id && ['154C', '154D'].includes(b.key) && Math.abs(b.t - tt) < 700)
+        return job(id) + (state ? '·' + effects[state.key] : '')
+      }).join('  ')
+      const assessment = rules && assessLines({
+        p, party, set, wave, round, step: j + 1, overrides: rules.holes, counts, job, actual,
+      })
+      entry(wave.at(-1)[0], '黑洞 ' + round + ' · 第' + (j + 1) + '次',
+        assessment?.summary ?? actual, { since: start, ...assessment?.fields })
       for (const [id, sources] of counts)
         badge(id, t, t + 1050, sources.size > 1 ? '命中×' + sources.size : '命中')
     })
@@ -410,7 +388,7 @@ export function analyze(p, party) {
     const status = find(b.id)?.buffs.find((v) => v[0] === b.t && v[3].split('-')[0] === b.key)
     if (status) badge(b.id, b.t, Math.min(status[1], b.t + 155000), effects[b.key])
   }
-  checkCross(p, party, entry, badge)
+  checkCross(p, party, entry, badge, rules)
   group(hits('BB14')).forEach((wave, i) => {
     const t = wave[0][0]
     const applied = badges.filter((b) => b.timer && Math.abs(b.start - t) < 1800)
@@ -502,8 +480,9 @@ export function analyze(p, party) {
   // UMAD P1/P4 shared & P2 AoE geometry (verified against sqpack CastType/Range & Fight 1-12 player safe spots)
   const aoes = fieldAoes(p)
   p3Impacts(p, aoes)
-  checkMagic(p, entry, group, aoes)
-  checkP5(p, party, entry, badges, group, aoes)
+  kefkaAoes(a.p3, aoes)
+  checkMagic(p, entry, group, aoes, rules)
+  checkP5(p, party, entry, badges, group, aoes, rules)
   const actToCanvas = (h) => Math.atan2(Math.cos(h), Math.sin(h))
   const p2raw = a.p2aoe || []
   const p1raw = a.p1aoe || []
@@ -980,6 +959,7 @@ export function analyze(p, party) {
     badges,
     arenas,
     aoes,
+    towers: [...waveTowers(a, party, group), ...(p.towers ?? [])],
     anchors: a.anchors.map(({ start, end, heading }) => ({
       start,
       end: Math.min(end, p.phases.find((x) => x[1] === 4)?.[0] ?? p.end),

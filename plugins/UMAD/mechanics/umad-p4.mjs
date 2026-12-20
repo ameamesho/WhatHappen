@@ -36,7 +36,7 @@ export function ffMagic(p, collect, type, key, actor, start, t, loc, angle, dura
   } else collect(p, 'ff-end', { 2: src, 4: key, 40: x, 41: y }, t)
 }
 
-export function checkMagic(p, entry, group, aoes) {
+export function checkMagic(p, entry, group, aoes, rules = true) {
   const m = p.encounter.magic
   if (!m) return
   const ends = m.ends.filter((e) => Number.isFinite(e.x + e.y) && Math.hypot(e.x - 100, e.y - 100) < 28)
@@ -95,7 +95,7 @@ export function checkMagic(p, entry, group, aoes) {
       const centers = new Map()
       for (const [, e] of wave) centers.set(e.src, [e.x, e.y])
       const start = castFor(first)?.t ?? first.t - 4700
-      entry(start, title + '预兆', donut ? '月环 · 留中' : '钢铁 · 远离')
+      entry(start, title + '预兆', rules ? (donut ? '月环 · 留中' : '钢铁 · 远离') : (donut ? '月环' : '钢铁'))
       aoes.push({
         kind: donut ? 'donut' : 'circle',
         skill: first.key,

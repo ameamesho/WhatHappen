@@ -14,7 +14,7 @@ for (const name of names) {
   const file=path.join(dir,name)
   const stat=fs.lstatSync(file)
   if (stat.isDirectory()) continue
-  if (!stat.isFile() || !/^(manifest\.json|waymarks\.json|rules\.json|index\.mjs|view\.js|fflogs(-fields)?\.mjs|mechanics\/[\w-]+\.mjs|(assets|maps)\/.+\.(webp|svg|png))$/.test(name.replaceAll('\\','/')))
+  if (!stat.isFile() || !/^(manifest\.json|waymarks\.json|rules\.json|index\.mjs|view\.js|fflogs(-fields)?\.mjs|(mechanics|solutions)\/[\w-]+\.mjs|(assets|maps)\/.+\.(webp|svg|png))$/.test(name.replaceAll('\\','/')))
     throw Error('非分发文件，请检查 '+name)
   files.set(name.replaceAll('\\','/'),fs.readFileSync(file))
 }

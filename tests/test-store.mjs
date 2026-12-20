@@ -12,7 +12,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(),'wh-store-'))
 process.env.RAIDSCOPE_STATE=process.env.RAIDSCOPE_CONNECTOR_DIR=process.env.RAIDSCOPE_GAME=temp
 const read=f=>fs.readFileSync(new URL(f,import.meta.url))
 const training=read('../packages/TRAINING-1.0.0.whp')
-const umad=read('../packages/UMAD-1.0.0.whp')
+const umad=read('../packages/UMAD-1.1.2.whp')
 const {manage}=await import('../plugin-store.mjs')
 await import('../plugins.mjs')
 function change(fields) {
@@ -75,6 +75,16 @@ try {
     await browser.waitFor("!el('settingsDialog').open")
     await browser.evaluate("WhatHappenSettings.open();document.querySelector('[data-tab=plugins]').click()")
     await browser.waitFor("el('stPanePlugins').innerText.includes('妖星乱舞绝境战')",5000)
+    await browser.evaluate("Array.from(el('stPanePlugins').querySelectorAll('button')).find(b=>b.textContent==='仅看机制').click()")
+    await browser.waitFor("el('stPanePlugins').innerText.includes('解法与判错已关闭')",5000)
+    await browser.evaluate(`(()=>{
+      const dt=new DataTransfer()
+      dt.items.add(new File([JSON.stringify({api:1,target:'umad',rules:{thunder:[2]}})],'patch.json'))
+      const picker=el('stPanePlugins').querySelector('input[accept=".json"]')
+      picker.files=dt.files
+      picker.dispatchEvent(new Event('change'))
+    })()`)
+    await browser.waitFor("el('stPanePlugins').innerText.includes('补丁覆盖 暴雷')",5000)
     await browser.evaluate(`(()=>{
       window.confirm=()=>true
       const dt=new DataTransfer()

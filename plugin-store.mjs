@@ -37,6 +37,26 @@ async function script(root,manifest) {
   new Function(view)
   return {...plugin,manifest,root,view,presets:read(path.join(root,'waymarks.json'))}
 }
+function supportsSolution({manifest}) {
+  return manifest.type === 'script' && manifest.solutionApi === 1
+}
+function configured(plugin, settings) {
+  if (!supportsSolution(plugin)) return plugin
+  try {
+    return {...plugin,...plugin.configureSolution(settings)}
+  } catch {
+    failures.push('插件「'+plugin.id+'」解法配置不兼容，本次只显示机制')
+    return {...plugin,...plugin.configureSolution({enabled:false})}
+  }
+}
+function parsePatch(bytes) {
+  if (!bytes?.length || bytes.length > 16384) throw Error('解法补丁必须为不超过 16 KB 的 JSON')
+  try {
+    const patch = JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes))
+    if (!patch) throw Error()
+    return patch
+  } catch { throw Error('解法补丁不是有效的 JSON') }
+}
 async function activate(pkg) {
   if (!pkg.hash) return pkg
   // Only byte-for-byte approved ZIPs reach disk as executable modules.
@@ -97,7 +117,10 @@ export async function activePlugins() {
     }
     for (const id of new Set([...db.order,...items.keys()])) {
       if (!items.has(id)||db.disabled.includes(id)) continue
-      try { list.push(await activate(items.get(id))) }
+      try {
+        const plugin = await activate(items.get(id))
+        list.push(configured(plugin, db.solutions?.[id]))
+      }
       catch { failures.push('插件「'+id+'」加载失败') }
     }
   } catch { failures.push('插件列表读取失败，请检查程序目录权限') }
@@ -110,7 +133,11 @@ function status(db) {
   for (const id of new Set([...db.order,...items.keys()])) {
     if (!items.has(id)) continue
     const {manifest}=items.get(id)
-    plugins.push({manifest,enabled:!db.disabled.includes(id),builtin:builtins.has(id)&&!db.packages[id]})
+    const settings = db.solutions?.[id]
+    const solution = supportsSolution(items.get(id)) ? {
+      enabled: settings?.enabled !== false, overrides: Object.keys(settings?.patch?.rules ?? {})
+    } : undefined
+    plugins.push({manifest,solution,enabled:!db.disabled.includes(id),builtin:builtins.has(id)&&!db.packages[id]})
   }
   return {plugins, failures, pending:initial!==(fs.existsSync(file)?sha(fs.readFileSync(file)):'')}
 }
@@ -127,21 +154,39 @@ export async function manage(op,id,bytes) {
     if (op==='install') {
       const pkg=decode(bytes)
       id=pkg.id
-      await activate(pkg)
+      const plugin = await activate(pkg)
+      const settings = db.solutions?.[id]
+      if (settings && !supportsSolution(plugin) && (!settings.enabled || settings.patch))
+        throw Error('该版本不支持解法配置，请先恢复默认解法')
+      if (settings?.patch) plugin.configureSolution({patch:settings.patch})
       db.packages[id]=bytes.toString('base64')
       db.removed=db.removed.filter(v=>v!==id)
       if (!items.has(id)) db.disabled=db.disabled.filter(v=>v!==id)
     } else {
       validateId(id)
       if (!items.has(id)) throw Error('未找到该插件')
-      if (op==='remove') {
-        delete db.packages[id]
-        if (builtins.has(id)) db.removed.push(id)
-        db.order=db.order.filter(v=>v!==id)
-      } else if (op==='prefer') db.order=[id,...db.order.filter(v=>v!==id)]
-      else if (!['enable','disable'].includes(op)) throw Error('不支持的操作')
-      db.disabled=db.disabled.filter(v=>v!==id)
-      if (op==='disable') db.disabled.push(id)
+      if (['mechanics','full','patch','resetPatch'].includes(op)) {
+        const plugin = await activate(items.get(id))
+        if (!supportsSolution(plugin)) throw Error('该插件不支持解法配置')
+        const solutions = db.solutions ??= {}
+        const settings = solutions[id] ??= {enabled:true}
+        if (op === 'patch') {
+          const patch = parsePatch(bytes)
+          plugin.configureSolution({patch})
+          settings.patch = patch
+        } else if (op === 'resetPatch') delete settings.patch
+        else settings.enabled = op === 'full'
+      } else {
+        if (op==='remove') {
+          delete db.solutions?.[id]
+          delete db.packages[id]
+          if (builtins.has(id)) db.removed.push(id)
+          db.order=db.order.filter(v=>v!==id)
+        } else if (op==='prefer') db.order=[id,...db.order.filter(v=>v!==id)]
+        else if (!['enable','disable'].includes(op)) throw Error('不支持的操作')
+        db.disabled=db.disabled.filter(v=>v!==id)
+        if (op==='disable') db.disabled.push(id)
+      }
     }
     const data=JSON.stringify(db)
     if (data.length>32*1024*1024 || Object.keys(db.packages).length>64) throw Error('已安装的插件数量过多或占用空间过大，请先卸载部分插件')

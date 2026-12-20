@@ -112,10 +112,15 @@ export function consume({p, d, phaseID, review, actors, member, hex, heading, ok
         if (k === 'C487' && ok(loc)) collect(p, '20', { 4: k, 9: loc.x / 100, 10: loc.y / 100 }, t)
       }
       if (stage === 1 && type === 'cast') {
+        if (k === 'BAAA' && ok(loc))
+          collect(p,'21',{2:actor,4:k,40:loc.x/100,41:loc.y/100,46:members.get(e.packetID)?.size},t)
+
         if (target && /^(BAA8|BAA7|BAB6|BAA2|BAA3|BAB0)$/.test(k))
           collect(p,'264',{2:actor,3:k,9:angle,10:dst},t)
-        if (k === 'BAA8' && target)
+        if (k === 'BAA8' && target) {
           collect(p, 'ff-laser', {source:actor,target:dst}, t)
+          collect(p,'21',{2:actor,4:k,6:dst,30:dest?.x/100,31:dest?.y/100},t)
+        }
         if (k === 'BAB1' || k === 'BAB2')
           collect(p, '21', {2:actor,4:k,43:angle}, t)
       }
@@ -145,7 +150,7 @@ export function consume({p, d, phaseID, review, actors, member, hex, heading, ok
         if (stage === 1 && ![7,10].includes(e.hitType))
           collect(p, 'ff-hit', {key:k,target:dst,packet:e.packetID ?? actor}, t)
         p.hits.push([t, k, '', actor, party.indexOf(target), actor + ':' + t])
-        if (stage !== 5 && ok(loc) && ok(dest) && Number.isFinite(angle) &&
+        if (stage !== 5 && k !== 'BAAA' && ok(loc) && ok(dest) && Number.isFinite(angle) &&
             !/^(BA98|BA9B|BA9E|BA9F|BAA0|BAA1|BAB3|BAB4|BACD|BACE|BADC|BADD)$/.test(k))
           collect(
             p,
@@ -171,6 +176,15 @@ export function consume({p, d, phaseID, review, actors, member, hex, heading, ok
       continue
     }
     const loc = e.sourceResources
+    if (type === 'begincast' && (k === 'BAE9' || k === 'BAEE'))
+      collect(p,'20',{2:src,4:k},t)
+    if ((type === 'cast' && /^(BAE8|BAE9|BAEE)$/.test(k)) ||
+        (type === 'calculateddamage' && target && (k === 'BAEA' || k === 'BAEB')))
+      collect(p,'21',{
+        2:src + ':' + (e.sourceInstance ?? 0), 4:k, 44:e.packetID,
+        30:e.targetResources?.x / 100, 31:e.targetResources?.y / 100,
+        40:loc?.x / 100, 41:loc?.y / 100, 43:Number.isFinite(loc?.facing) ? heading(loc.facing) : NaN,
+      },t)
     if (type === 'cast') {
       if (k === 'BAF2') objects.birth=t
       if (/^(BAF4|BAF5|BAF8)$/.test(k) && ok(loc)) objects.gems.push({t,skill:k,x:loc.x/100,y:loc.y/100})

@@ -1,5 +1,13 @@
 # WhatHappen 维护指南（AGENTS.md）
 
+## 本机开发、测试和分发
+
+在本机 WhatHappen-2.0.0 仓库完成每次程序或插件修改后，先完成相关回归，再用 PowerShell 7 运行 `./tools/sync-test.ps1`，核对同步结果并告知用户。脚本从工作区单向更新同级 WhatHappen-Test，包含未提交的新程序文件。插件变更要先更新版本、构建并审核安装包、核对信任摘要。源码仓库的 packages 只保留当前插件和训练示例，已发布的历史包保存在发行目录。首次同步从同级 WhatHappen-Releases/2.0.0 的 UMAD Windows 包提取并校验运行时。
+
+回归对照直接使用 WhatHappen-Releases/2.0.0 中的 UMAD 发行 ZIP，运行 `node --expose-gc tests/test-parity.mjs <样本路径>`。只保留源码、测试、发行三个 WhatHappen 目录，不另外建立常驻基线。
+
+WhatHappen-Test 用于用户真实登录和手工测试。保留全部 *.local.json、state、cache、renders 及用户添加的文件，不从测试目录回拷配置，不使用整目录镜像。自动化测试依旧使用独立临时目录，不启动用户真实 OneBot。WhatHappen-Releases 只放干净分发包，禁止从已登录的测试目录打包。
+
 2.0 插件维护先看 [Agent 开发指南](docs/Agent开发指南.md)、[插件开发](docs/插件开发.md) 和 [第四阶段对照报告](docs/回归对照.md)。安装入口在设置中的副本插件页。下一款计划为绝伊甸 FRU，尚未实现。README 由项目主人另行编写。
 
 
@@ -12,7 +20,7 @@
 本文件供接手项目的开发者与 Agent 使用。先按「一、代码路由表」定位本次任务涉及的文件与测试命令，再按需阅读对应源码。日常使用、QQ 指令与用户参数见 [README.md](README.md)，社交平台协议见 [CONNECTORS.md](CONNECTORS.md)。
 
 - **运行环境**：Windows 原生 Node.js ES 模块，**无 `npm install` 步骤**，独立程序不依赖 QQ。本机验证基准为 Node 26、PowerShell 7、Chrome 或 Edge。
-- **兼容底线**：保留所有 `RAIDSCOPE_*` 环境变量、请求头及旧适配器安装标记，不破坏既有配置。主入口仅保留 `Start.cmd`，旧分阶段脚本位于 `tools/`。
+- **兼容底线**：保留所有 `RAIDSCOPE_*` 环境变量、请求头及旧适配器安装标记，不破坏既有配置。主入口为 `Start.cmd`，FFLogs 分阶段调试直接使用下方 Node 命令。
 
 ---
 
@@ -23,7 +31,7 @@
 | --- | --- | --- |
 | 日志目录选择、增量读取、轮换 | `source.mjs`、`app.mjs`（`directory` 接口） | 重点测跨行、半个 UTF-8 字符、启动不重发旧战斗；运行 `node tests/test-directory.mjs`（使用独立 `RAIDSCOPE_STATE`，**勿改用户实际日志路径**） |
 | 分段、职业、坐标、Buff、事件白名单 | `core.mjs`（`Engine.line`、`review`） | 验证绝妖星跨阶段、通用本、重置后无空战斗 |
-| 三种数据来源切换（本地 / 导入 / FFLogs） | `inputs.mjs`、`adapters/fflogs-fight.mjs、plugins/UMAD/fflogs.mjs`（`reportFight`）、`app.mjs` | 导入日志通过本机请求流交给 `Engine`；运行 `node tests/test.mjs --online` |
+| 三种数据来源切换（本地 / 导入 / FFLogs） | `inputs.mjs`、`adapters/fflogs-fight.mjs`、`plugins/UMAD/fflogs.mjs`（`reportFight`）、`app.mjs` | 导入日志通过本机请求流交给 `Engine`；运行 `node tests/test.mjs --online` |
 | 职能拖动、QQ 编号与历史分配 | `roles.mjs`、`player.js`、`bridge-engine.mjs` | 验证沿用老配置、换人、重复职业、会话隔离；运行 `node tests/test-roles.mjs` |
 | 标点组 | `waymarks.mjs`、`core.mjs`（ACT 28）、`view.js`（`waymarksAt`）、`player.js` | 运行 `node tests/test-waymarks.mjs`，验证日志优先、撤标、匿名标点组、FFLogs 无标点回退 |
 | 场地、头标、轨迹、截图 | `view.js`（`draw`、`point`、`spread`） | 确保地图、职业列表、图文摘要三者表达一致 |
@@ -36,18 +44,18 @@
 | 模块 | 核心文件 | 修改约束与重点验证 |
 | --- | --- | --- |
 | 阶段子菜单节点 | `plugins/UMAD/mechanics/umad-chapters.mjs`、`replay.mjs` | 从整把原始事件生成，保留整把轮次，再由 `replay.mjs` 筛选时间范围；新节点先对照 ACT/FFLogs 两种日志；运行 `node tests/test-chapters.mjs` |
-| FFLogs 场地还原 | `plugins/UMAD/fflogs-fields.mjs`、`adapters/fflogs-fight.mjs、plugins/UMAD/fflogs.mjs`、`plugins/UMAD/mechanics/element-fields.mjs` | 先按来源、实例与技能配对读条和结算，重用来源时需核对时序。运行 `node tests/test-fflogs-fields.mjs`，可追加整场 JSON（完整通关基准或早期团灭） |
+| FFLogs 场地还原 | `plugins/UMAD/fflogs-fields.mjs`、`adapters/fflogs-fight.mjs`、`plugins/UMAD/fflogs.mjs`、`plugins/UMAD/mechanics/element-fields.mjs` | 先按来源、实例与技能配对读条和结算，重用来源时需核对时序。运行 `node tests/test-fflogs-fields.mjs`，可追加整场 JSON（完整通关基准或早期团灭） |
 | P1 机制 | `plugins/UMAD/mechanics/umad-p1.mjs` | 保留绘图用的回避、空目标和假预兆记录；漏塔必须有 4 个明确原始激光点名，禁止由命中玩家反推；运行 `node tests/test-p1.mjs`（可追加 ACT 路径与 FFLogs 整场 JSON） |
 | P2 塔与重复命中 | `plugins/UMAD/mechanics/umad.mjs` | 重点核对 257 生成、BABE 结算、技能序列去重；**勿覆盖其他维护者的 P1/P2 场景与技能绘制** |
-| P3 黑洞顺时针接线 | `plugins/UMAD/mechanics/blackholes.mjs`（`checkLines`） | 对照 `README.md` 接线表；分别检查额外命中和接线对象（详细断言见第四节） |
-| P4 真假读条、鸳鸯锅、水雷与大十字 | `plugins/UMAD/mechanics/umad-p4.mjs`、`plugins/UMAD/mechanics/grandcross.mjs` | 大十字分组与后续异常抑制归 `grandcross.mjs`；运行 `node tests/test-p4-magic.mjs <ACT基准> <FFLogs整场缓存>`，再跑 `tests/test-fflogs-p4.mjs` 与 `tests/test-umad.mjs` |
+| P3 黑洞顺时针接线 | `plugins/UMAD/solutions/blackholes.mjs`（`checkLines`） | 对照 `README.md` 接线表；分别检查额外命中和接线对象（详细断言见第四节） |
+| P4 真假读条、鸳鸯锅、水雷与大十字 | `plugins/UMAD/mechanics/umad-p4.mjs`、`plugins/UMAD/mechanics/grandcross.mjs` | 大十字分组与后续异常抑制归 `plugins/UMAD/solutions/cross.mjs`；运行 `node tests/test-p4-magic.mjs <ACT基准> <FFLogs整场缓存>`，再跑 `tests/test-fflogs-p4.mjs` 与 `tests/test-umad.mjs` |
 | P5 三星塔与环境异常 | `plugins/UMAD/mechanics/umad-p5.mjs` | 覆盖三星塔、洪水、龙卷、地震、地火、混沌涡旋；塔位从 ACT 21/22 或 FFLogs cast 读取，**空塔必须保留**；运行 `node tests/test-p5.mjs <ACT基准> <FFLogs整场缓存>` |
 | 魔击、交响曲与其他专项机制 | `plugins/UMAD/mechanics/dancing.mjs`（`collect`、`analyze`） | 先核对原始事件，再对比失败局与通关局 |
 
 ### 3. FFLogs 直连与社交平台连接器
 | 模块 | 核心文件 | 修改约束与重点验证 |
 | --- | --- | --- |
-| FFLogs 官方直连（整场 / P3 / P4） | `adapters/fflogs.mjs`、`adapters/fflogs-fight.mjs、plugins/UMAD/fflogs.mjs`、`fflogs.mjs` | `tools/FFLogs-P3.cmd` / `tools/FFLogs-P4.cmd` 为独立调试入口；运行 `node tests/test-fflogs.mjs`、`node tests/test-fflogs-p4.mjs` |
+| FFLogs 官方直连（整场 / P3 / P4） | `adapters/fflogs.mjs`、`adapters/fflogs-fight.mjs`、`plugins/UMAD/fflogs.mjs`、`fflogs.mjs` | 调试用 `node fflogs.mjs --interactive --phase 3` 或 `--phase 4`。运行 `node tests/test-fflogs.mjs`、`node tests/test-fflogs-p4.mjs` |
 | 统一指令解析与三件套分发 | `adapters/commands.mjs`、`app.mjs`（`detail`） | 无来源回放只读取本会话活跃监听，不回退到上次单把；`detail` 复用同一份战斗输出三件套，去重按请求处理，允许 HTML 先于 PNG 到达；运行 `node tests/test-commands.mjs`、`node tests/test-bridge.mjs` |
 | 独立 OneBot 与桌面连接管理 | `connections.js`、`adapters/manager.mjs`、`adapters/onebot.mjs`、`bridge-engine.mjs`、`bridge.mjs` | `connections.js` 仅在 `app.mjs ui` 模式启用；每账号独立创建 `bridge-engine.mjs`，按 `private:QQ号` 隔离私聊；`bridge.mjs` 保留 JSON Lines 接入；运行 `node tests/test-onebot.mjs`（默认模拟，传本机 `ws` 包绝对路径可回环实测） |
 
@@ -55,6 +63,7 @@
 | 模块 | 核心文件 | 修改约束与重点验证 |
 | --- | --- | --- |
 | 便携版 Node 运行时 | `tools/bundle-node.ps1` | 从干净发行目录构建；校验并复制 Windows x64 Node.js 与许可证；升级 Node 时须同步更新版本号与**两个 SHA256** |
+| 目标环素材 | `tools/build-ring.mjs` | 需要重新绘制时运行 `node tools/build-ring.mjs`，生成 `assets/target-ring.png` |
 | Windows 托盘启动器 | `tools/build-launcher.ps1` | 编译 `WhatHappen.exe` 托盘入口；测试时须从 `PATH` 移除系统 Node，直接用 `runtime/node.exe` 跑测试 |
 
 ---
@@ -95,8 +104,8 @@
   - 鸳鸯锅直接使用 `C394/C395` 的实际技能侧，**勿重复翻转**。
   - 石化以 `BBF` 命中为准，`15A7` 移除与 `BB16/17` 仅列出同期候选；勿将提前触发归入正常轮次。
   - 基准断言：`#6` 武僧 `BB15`，`#7` 骑士 `BB23 ×8`，`#1/#4/#5/#12` 过 P4 零警告；`tests/test-umad.mjs` 另覆盖模拟错位、错侧与缺真假场景。
-- **FFLogs 直连 P4 约定（`tools/FFLogs-P4.cmd --phase 4 --replay`）**：
-  - `adapters/fflogs-fight.mjs、plugins/UMAD/fflogs.mjs` 共用 `phaseReview`。
+- **FFLogs 直连 P4 约定（`node fflogs.mjs --interactive --phase 4`）**：
+  - `adapters/fflogs-fight.mjs`、`plugins/UMAD/fflogs.mjs` 共用 `phaseReview`。
   - `808` 对应 `abilityGameID = 1002056`，`extraInfo` 为十进制，按 NPC `targetID` 对齐 `BB14` 的 `sourceID`，**注意过滤卡奥斯参数**；小怪按 `sourceInstance` 拆分；伤害优先取 `calculateddamage`，缺失时回退 `damage`。
   - `node tests/test-fflogs-p4.mjs` 验证 Fight 13 的 28 个标签与 24 人次核对（该样本三次大十字均为假，真机制、缺参与异常通过模拟事件覆盖）。
 

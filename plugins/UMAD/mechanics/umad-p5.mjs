@@ -1,3 +1,4 @@
+import { assessHazards, assessStars } from '../solutions/p5.mjs'
 const stars = { BB43: '火', BB44: '冰', BB45: '雷' }
 const weak = { B56: '火', B57: '冰', BB6: '雷' }
 const hazards = { C269: '洪水', C13F: '洪水', BB4A: '地震', BB4B: '龙卷', BB3D: '地火' }
@@ -150,7 +151,7 @@ export function bossOffset(p, at) {
   return 'BOSS 偏离场中 ' + distance.toFixed(2) + ' 米（' + direction + '）'
 }
 
-export function checkP5(p, party, entry, badges, group, aoes) {
+export function checkP5(p, party, entry, badges, group, aoes, rules) {
   const m = p.encounter.p5
   if (!m) return
   const phase = p.phases.find((v) => v[1] === 5)?.[0]
@@ -160,7 +161,7 @@ export function checkP5(p, party, entry, badges, group, aoes) {
     const { start, hit, x, y, skill } = cast
     const ring = skill === 'BB4B'
     const text = ring ? '龙卷 · 月环' : '地震 · 钢铁'
-    entry(start, '二选一的灾祟 ' + (i + 1), text + (ring ? ' · 靠近首领' : ' · 远离首领'))
+    entry(start, '二选一的灾祟 ' + (i + 1), text + (!rules ? '' : ring ? ' · 靠近首领' : ' · 远离首领'))
     if (!hit || !(Math.hypot(x - 100, y - 100) <= 20)) continue
     aoes.push({
       kind: ring ? 'donut' : 'circle',
@@ -186,41 +187,12 @@ export function checkP5(p, party, entry, badges, group, aoes) {
   const start = p.casts.find((c) => c[0] >= phase && c[2] === '三星')?.[0] ?? first - 14000
   const skip = p.deaths.some((e) => e.t >= phase && e.t < first)
   const event = (t, title, detail, issue = false, extra = {}) =>
-    entry(t, title, detail, { p5: true, warn: issue, ...extra })
-  const reported = new Set()
-  for (const [t, id] of m.forsaken ?? []) {
-    if (!byId(id) || reported.has(id)) continue
-    const trigger = m.pitTriggers?.find(([at, target]) => target === id && t - at >= -200 && t - at <= 1500)
-    if (!trigger) continue
-    reported.add(id)
-    const at = trigger[0]
-    const move = (p.moves ?? []).filter(m => m.self && m.id === id && m.t <= at && at - m.t <= 1000)
-      .sort((a, b) => b.t - a.t)[0]
-    const hint = move ? ' · ' + ((at - move.t) / 1000).toFixed(2) + ' 秒前使用「' + move.name + '」' : ''
-    const offset = bossOffset(p, at)
-    const message = name(id) + ' 掉入黑洞，获得「遗弃」' + hint
-    event(at, '遗弃末世', message + (offset ? ' · ' + offset : ''), true, { pitFall: true, pitSummary: message, bossOffset: offset })
-  }
-  for (const [key, label] of Object.entries({ ...hazards, BB3F: '混沌涡旋' })) {
-    for (const wave of group(
-      hits.filter((h) => h[1] === key),
-      500,
-    )) {
-      const t = wave[0][0]
-      const ids = uniq(wave.map((h) => h[2])).filter(
-        (id) => key !== 'BB3F' || uniq(wave.filter((h) => h[2] === id).map((h) => h[3])).length > 1,
-      )
-      if (!ids.length) continue
-      const suppressed = skip && ['BB4A', 'BB4B'].includes(key)
-      event(
-        t,
-        label,
-        ids.map(name).join('、') +
-          (key === 'BB3F' ? ' 重叠命中' : ' 命中') +
-          (suppressed ? ' · 跳过三星判错' : ''),
-        !suppressed,
-      )
-    }
+    entry(t, title, detail, { p5: true, ...(rules && { warn: issue }), ...extra })
+  if (rules) assessHazards({p, m, byId, name, event, hazards, hits, group, uniq, skip, bossOffset})
+  else {
+    for (const [t, id] of m.forsaken ?? []) if (byId(id)) entry(t, '遗弃', name(id))
+    for (const [t, key, id] of hits)
+      if (hazards[key] || key === 'BB3F') entry(t, hazards[key] || '混沌涡旋', name(id) + ' 命中')
   }
   if (!waves.length) return
   const effects = party.map((a) => a.buffs.filter((b) => b[0] >= start && weak[b[3].split('-')[0]]))
@@ -282,51 +254,13 @@ export function checkP5(p, party, entry, badges, group, aoes) {
         inactive,
         points: towers.map((b) => ({ x: b.x, y: b.y, label: tag(b), count: b.ids.length })),
       })
-      if (!skip) {
-        for (const b of towers)
-          if (b.ids.length !== 2)
-            issues.push(tag(b) + '塔 ' + b.ids.length + '/2 ' + b.ids.map(name).join('、'))
-        for (const [i, a] of party.entries()) {
-          const actual = towers.filter((b) => b.ids.includes(a.id))
-          const immune = current(i, t - 100)
-          const idle = valid && !initial[i].length
-          let expected
-          if (valid) {
-            if (idle) expected = duplicate
-            else if (!index) {
-              const el = elements[(elements.indexOf(initial[i][0]) + 1) % 3]
-              expected = towers.find((b) => b.element === el)
-            } else if (immune.length === 2) expected = towers.find((b) => !immune.includes(b.element))
-          }
-          const label = idle ? '闲人' : immune.length ? immune.join('') + '易伤' : ''
-          const planned = expected ? tag(expected) : ''
-          const resolved = actual.map(tag).join('、') || '未踩'
-          if (label || expected)
-            badges.push({
-              role: a.role,
-              start: since,
-              end: t + 800,
-              label,
-              planned,
-              resolved,
-              hit: t,
-              p5: true,
-              round,
-            })
-          if (!actual.length)
-            issues.push(name(a.id) + ' 未踩塔' + (expected ? '，应踩' + tag(expected) : ''))
-          else if (actual.length > 1) issues.push(name(a.id) + ' 多踩 ' + actual.map(tag).join('、'))
-          else if (immune.includes(actual[0].element))
-            issues.push(name(a.id) + ' 带' + actual[0].element + '易伤踩' + tag(actual[0]) + '塔')
-          else if (expected && expected !== actual[0])
-            swaps.push(name(a.id) + ' ' + tag(expected) + '→' + tag(actual[0]))
-        }
-      }
+      if (rules && !skip) assessStars({ towers, tag, issues, swaps, party, current, valid, initial, duplicate,
+        left, elements, badges, since, t, round, index, name, idleTower: rules.idleTower })
     }
     const notes = towers.map((b) => tag(b) + '塔 ' + (b.ids.map(name).join('、') || '空塔')).join(' / ')
     const detail = !complete
       ? '塔位记录不全 · ' + info
-      : skip
+      : !rules ? info : skip
         ? '三星前有阵亡，跳过判错 · ' + info
         : issues.length
           ? issues.join(' / ') + (swaps.length ? ' / 换位 ' + swaps.join('、') : '')

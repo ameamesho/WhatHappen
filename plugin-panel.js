@@ -51,7 +51,7 @@
       '已安装 '+plugins.length+' 个 · 已启用 '+plugins.filter(p=>p.enabled).length+' 个'].filter(Boolean).join('　')
     list.replaceChildren()
     if (!plugins.length) list.append(make('div','暂未安装副本插件。当前仅提供基础回放，安装对应副本插件后即可查看机制解析与失误复盘。','st-card'))
-    for (const {manifest:m,enabled} of plugins) {
+    for (const {manifest:m,enabled,solution} of plugins) {
       const card=make('article','','st-card'),head=make('div','','st-card-head')
       const matches=plugins.filter(p=>p.enabled && (p.manifest.zone===m.zone ||
         p.manifest.fflogs.some(id=>m.fflogs.includes(id))))
@@ -68,6 +68,25 @@
         button('卸载',()=>{
           if (confirm('确定要卸载「'+m.name+'」插件吗？\n卸载后不影响已导出的离线回放，日后也可重新安装恢复。')) run('remove',m.id)
         },'wh-danger'))
+      if (solution) {
+        const { enabled:full, overrides } = solution
+        const labels = {pairs:'双人分组',holes:'黑洞接线',thunder:'暴雷',cross:'水雷',idleTower:'三星塔'}
+        const summary = overrides.length ? '补丁覆盖 ' + overrides.map(k=>labels[k] || k).join('、') : '默认解法'
+        card.append(make('div',full ? '完整复盘 · '+summary : '仅机制和绘制 · 解法与判错已关闭（'+summary+'已暂停）','wh-desc'))
+        const input=make('input')
+        input.type='file'
+        input.accept='.json'
+        input.hidden=true
+        input.onchange=()=>{
+          const file=input.files[0]
+          input.value=''
+          if (file && (!overrides.length || confirm('用新补丁替换当前补丁？未指定的规则恢复默认。')))
+            run('patch',m.id,file)
+        }
+        actions.append(button(full?'仅看机制':'启用解法和判错',()=>run(full?'mechanics':'full',m.id)),
+          button('导入解法补丁',()=>input.click()),input)
+        if (overrides.length) actions.append(button('移除补丁',()=>run('resetPatch',m.id)))
+      }
       card.append(actions)
       list.append(card)
     }
@@ -76,6 +95,8 @@
     if (busy) return
     busy=true
     try {
+      if (op==='patch' && (!/\.json$/i.test(file.name) || file.size>16384))
+        throw Error('请选择不超过 16 KB 的 JSON 解法补丁')
       if (op==='install') {
         if (!file || !/\.whp$/i.test(file.name) || file.size>16777216) throw Error('请选择不超过 16 MB 的 .whp 插件包')
         const m=await request('inspect','',file)

@@ -154,7 +154,7 @@ registerView('umad', {
         text(e.bossOffset, 44, 804, 15, T.textSub, 'left', true, 664)
       } else if (e?.towerWave && e.actual) {
         if (e.correction) text(e.title + '　' + e.correction, 44, 773, 14, T.danger, 'left', true, 664)
-        text((e.correction ? '' : e.title + '　') + (e.plan || '分组信息不全'), 44, e.correction ? 792 : 778, 14, T.textSub, 'left', true, 664)
+        text((e.correction ? '' : e.title + '　') + (e.plan == null ? '实际结算' : e.plan || '分组信息不全'), 44, e.correction ? 792 : 778, 14, T.textSub, 'left', true, 664)
         text(e.actual, 44, e.correction ? 810 : 803, 14, e.warn && !e.correction ? T.danger : T.text, 'left', true, 664)
       } else if (e) text(
         e.p1 ? p.events.filter(v => v.p1 && Math.abs(v.t - e.t) < 100)

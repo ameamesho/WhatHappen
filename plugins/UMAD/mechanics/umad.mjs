@@ -1,4 +1,5 @@
-import { towerPlan } from './umad-p2.mjs'
+import { defaults } from '../solutions/defaults.mjs'
+import { assessTowers } from '../solutions/p2.mjs'
 import { umadChapters } from './umad-chapters.mjs'
 import { collect, analyze } from './dancing.mjs'
 import { rememberWave } from './umad-roles.mjs'
@@ -86,7 +87,7 @@ export default {
       }
     }
   },
-  review(p, party = [], badges = []) {
+  review(p, party = [], badges = [], rules = defaults) {
     const events = [],
       groups = new Map()
     for (const [t, id, name, source, target, seq] of p.hits) {
@@ -113,7 +114,7 @@ export default {
         : targets.length <= 4
           ? jobs(targets)
           : targets.length + ' 人'
-      return { t, title: label + (n > 1 ? ' ×' + n : ''), detail, warn: !!repeat.length }
+      return { t, title: label + (n > 1 ? ' ×' + n : ''), detail, ...(rules && { warn: !!repeat.length }) }
     })
     const waves = []
     for (const b of [...(p.towers ?? [])].sort((a, b) => a.end - b.end)) {
@@ -132,7 +133,6 @@ export default {
       const tags = badges.filter((a) => a.p2 && a.start <= t && t < a.end && a.action === '踩塔')
       const round = tags[0]?.round || i + 1
       const label = (a) => a.role + '·' + a.job
-      const expected = party.filter((a) => tags.some((b) => b.role === a.role))
       if (firstBurst != null) {
         result.push({
           t,
@@ -144,45 +144,9 @@ export default {
         continue
       }
       const warn = wave.some((b) => b.burst)
-      if (warn) firstBurst = t
-      const assigned = towerPlan(p, party, wave, tags, previous)
+      if (rules && warn) firstBurst = t
+      const assessment = rules ? assessTowers(p, party, wave, tags, previous, direction, label, warn, rules.pairs) : {}
       previous = { round, wave }
-      const plan =
-        expected.length !== 4
-          ? ''
-          : tags[0].group +
-            '组参考  ' +
-            (assigned.size
-              ? wave
-                  .map(
-                    (b) =>
-                      direction(b) +
-                      '塔 ' +
-                      expected
-                        .filter((a) => assigned.get(a.role) === b)
-                        .map(label)
-                        .join('、'),
-                  )
-                  .join(' ｜ ') + (assigned.size < 4 ? '（分摊左右未知）' : '')
-              : expected.map(label).join('、'))
-      const corrections = []
-      if (warn)
-        for (const a of party) {
-          const goal = assigned.get(a.role)
-          const got = wave.find((b) => b.members?.some((i) => p.party[i]?.id === a.id))
-          if (goal && got && goal !== got)
-            corrections.push(label(a) + ' 踩了' + direction(got) + '塔，应去' + direction(goal) + '塔')
-          else if (
-            goal &&
-            !got &&
-            wave.every((b) => b.count != null && b.count === (b.members?.length || 0))
-          )
-            corrections.push(label(a) + ' 未踩塔，应去' + direction(goal) + '塔')
-          else if (!got || !tags.length || assigned.has(a.role)) continue
-          else if (!tags.some((t) => t.role === a.role))
-            corrections.push(label(a) + ' 本轮闲人，踩了' + direction(got) + '塔')
-        }
-      const correction = corrections.join('；')
       const actual = wave
         .map((b) => {
           const players = (b.members || [])
@@ -206,16 +170,14 @@ export default {
           return direction(b) + '塔 ' + reason + count + (names.length ? ' ' + names.join('、') : '')
         })
         .join(' ｜ ')
-      const detail = [correction, plan, actual].filter(Boolean).join('　')
+      const detail = [assessment.correction, assessment.plan, actual].filter(Boolean).join('　')
       result.push({
         t,
         title: '第' + round + '轮塔',
         detail,
-        plan,
+        ...assessment,
         actual,
-        correction,
         towerWave: true,
-        warn,
       })
     }
     if (firstBurst != null) {
