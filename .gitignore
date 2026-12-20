@@ -17,4 +17,8 @@ node_modules/
 maps/*.png
 maps/[0-9A-F]*.svg
 .env
+*.unsigned.whp
+*.pfx
+*.key
+*.pem
 

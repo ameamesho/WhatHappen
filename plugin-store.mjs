@@ -3,6 +3,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { unpack, sha } from './whp.mjs'
+import { verifiedFiles } from './plugin-signature.mjs'
 import { configPlugin, validateManifest } from './config-plugin.mjs'
 
 const home = import.meta.dirname
@@ -13,7 +14,7 @@ const read = f=>JSON.parse(fs.readFileSync(f,'utf8'))
 const trusted = read(path.join(home,'trusted-packages.json'))
 const builtins = new Map()
 const failures = []
-function decode(bytes) {
+function decode(bytes, existing=false) {
   const files=unpack(bytes)
   const json = name => {
     const data=files.get(name)
@@ -26,8 +27,10 @@ function decode(bytes) {
     return configPlugin(manifest,json('rules.json'))
   }
   const hash=sha(bytes)
-  if (trusted[hash]!==manifest.id) throw Error('该插件未通过安全校验，暂不支持安装（请使用官方发布的插件包）')
-  return {id:manifest.id,manifest,hash,files}
+  if (manifest.type!=='script') throw Error('插件类型无效')
+  // Allow the published 1.0.0 and preserve pre-signing development installs on upgrade.
+  const legacy=trusted[hash]===manifest.id && (existing || manifest.version==='1.0.0')
+  return {id:manifest.id,manifest,hash,files:legacy ? files : verifiedFiles(bytes,files)}
 }
 async function script(root,manifest) {
   const {default:plugin}=await import(pathToFileURL(path.join(root,'index.mjs')).href)
@@ -87,7 +90,7 @@ function installed(db) {
   const items=new Map(builtins)
   for (const id of db.removed) items.delete(id)
   for (const [id,encoded] of Object.entries(db.packages)) {
-    const pkg=decode(Buffer.from(encoded,'base64'))
+    const pkg=decode(Buffer.from(encoded,'base64'),true)
     if (pkg.id!==id) throw Error('插件信息不一致，请尝试重新安装')
     items.set(id,pkg)
   }
@@ -110,7 +113,7 @@ export async function activePlugins() {
     for (const id of db.removed) items.delete(id)
     for (const [id,data] of Object.entries(db.packages)) {
       try {
-        const pkg=decode(Buffer.from(data,'base64'))
+        const pkg=decode(Buffer.from(data,'base64'),true)
         if (pkg.id!==id) throw Error()
         items.set(id,pkg)
       } catch {failures.push('插件「'+id+'」校验失败，已跳过加载')}

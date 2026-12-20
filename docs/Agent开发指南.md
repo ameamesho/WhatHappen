@@ -19,7 +19,7 @@
 | 修改目标 | 入口和注意事项 |
 | --- | --- |
 | 加载与默认顺序 | plugins.mjs、plugin-store.mjs。ACT 按 match，FFLogs 按 manifest.fflogs。始终保留 generic |
-| 安装包与配置 | whp.mjs、config-plugin.mjs、tools/pack-plugin.mjs。检查路径、内容、大小、API 与来源。审核前不授信 |
+| 安装包与配置 | whp.mjs、plugin-signature.mjs、config-plugin.mjs、tools/pack-plugin.mjs、tools/sign-plugin.ps1。检查路径、内容、大小、API 与来源。审核前不授信 |
 | 管理页面 | settings.js、plugin-panel.js、app.mjs。仅桌面挂载。元数据使用 textContent，不拼接 HTML |
 | 数据读取 | source.mjs → core.mjs，inputs.mjs → adapters/fflogs-fight.mjs。比较两端标准化后的时间和坐标 |
 | 副本专用分析 | plugins/UMAD/index.mjs、mechanics、fflogs.mjs、fflogs-fields.mjs 为参考。不要修改现有副本以迁就新副本 |

@@ -9,6 +9,8 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Text;
 
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 static class Launcher {
     [DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr hWnd);

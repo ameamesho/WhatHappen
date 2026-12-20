@@ -80,20 +80,19 @@ try {
         @'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-import {sha,unpack} from './whp.mjs'
+import {verifiedFiles} from './plugin-signature.mjs'
 process.env.RAIDSCOPE_STATE = process.env.RAIDSCOPE_CONNECTOR_DIR = process.cwd()
 delete process.env.WH_BASE_ONLY
 const {pluginFor} = await import('./plugins.mjs')
 const plugin = pluginFor('umad')
 assert.equal(plugin.id,'umad')
 const bytes = fs.readFileSync(process.argv[2])
-assert.equal(JSON.parse(fs.readFileSync('trusted-packages.json'))[sha(bytes)],plugin.id)
-const entries = unpack(bytes)
+const entries = verifiedFiles(bytes)
 for (const [file,data] of entries) assert.ok(data.equals(fs.readFileSync('plugins/UMAD/'+file)),file)
 for (const f of fs.readdirSync('plugins/UMAD',{recursive:true}))
   if (fs.statSync('plugins/UMAD/'+f).isFile()) assert.ok(entries.has(f.replaceAll('\\','/')),f)
 '@ | & "$stage/runtime/node.exe" --input-type=module - $package
-        if ($LASTEXITCODE) { throw 'Check plugin package, version and trusted digest.' }
+        if ($LASTEXITCODE) { throw 'Check plugin package, version and publisher signature.' }
     } finally { Pop-Location }
     [IO.Directory]::CreateDirectory($target) | Out-Null
     $inventory = "$target/.wh-program.json"

@@ -2,7 +2,7 @@
 
 ## 本机开发、测试和分发
 
-在本机 WhatHappen-2.0.0 仓库完成每次程序或插件修改后，先完成相关回归，再用 PowerShell 7 运行 `./tools/sync-test.ps1`，核对同步结果并告知用户。脚本从工作区单向更新同级 WhatHappen-Test，包含未提交的新程序文件。插件变更要先更新版本、构建并审核安装包、核对信任摘要。源码仓库的 packages 只保留当前插件和训练示例，已发布的历史包保存在发行目录。首次同步从同级 WhatHappen-Releases/2.0.0 的 UMAD Windows 包提取并校验运行时。
+在本机 WhatHappen-2.0.0 仓库完成每次程序或插件修改后，先完成相关回归，再用 PowerShell 7 运行 `./tools/sync-test.ps1`，核对同步结果并告知用户。脚本从工作区单向更新同级 WhatHappen-Test，包含未提交的新程序文件。插件变更要先更新版本、按插件开发文档审核并签名、核对安装包。源码仓库的 packages 只保留当前插件和训练示例，已发布的历史包保存在发行目录。首次同步从同级 WhatHappen-Releases/2.0.0 的 UMAD Windows 包提取并校验运行时。
 
 回归对照直接使用 WhatHappen-Releases/2.0.0 中的 UMAD 发行 ZIP，运行 `node --expose-gc tests/test-parity.mjs <样本路径>`。只保留源码、测试、发行三个 WhatHappen 目录，不另外建立常驻基线。
 

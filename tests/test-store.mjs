@@ -7,6 +7,8 @@ import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import { CdpBrowser } from '../cdp-client.mjs'
 import { pack, unpack } from '../whp.mjs'
+import { signatureName, verifiedFiles, signingData } from '../plugin-signature.mjs'
+import { generateKeyPairSync, sign } from 'node:crypto'
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'wh-store-'))
 process.env.RAIDSCOPE_STATE=process.env.RAIDSCOPE_CONNECTOR_DIR=process.env.RAIDSCOPE_GAME=temp
@@ -46,7 +48,22 @@ try {
   const broken=Buffer.from(training)
   broken[48]^=1
   const script=unpack(umad)
+  const unsigned=verifiedFiles(umad)
+  await assert.rejects(install(pack(unsigned)),/签名/)
+  const fake=generateKeyPairSync('ec',{namedCurve:'prime256v1'})
+  const forged=new Map(script)
+  forged.set(signatureName,sign('sha256',signingData(pack(unsigned)),{
+    key:fake.privateKey,dsaEncoding:'ieee-p1363'
+  }))
+  await assert.rejects(install(pack(forged)),/签名/)
+  const changed=new Map(script)
+  changed.set('manifest.json',Buffer.from(JSON.stringify({...JSON.parse(script.get('manifest.json')),version:'1.1.3'})))
+  await assert.rejects(install(pack(changed)),/签名/)
+  const damaged=Buffer.from(umad)
+  damaged[10]^=1
+  await assert.rejects(install(damaged),/签名/)
   script.set('index.mjs',Buffer.from('throw Error()'))
+  await assert.rejects(install(pack(script)),/签名/)
   for(const bad of [broken,change({api:3}),change({id:'../bad'}),pack(script),Buffer.alloc(1024)])
     await assert.rejects(install(bad))
   assert.equal((await list()).find(p=>p.manifest.id==='training').manifest.version,'1.0.1')

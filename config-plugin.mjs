@@ -2,7 +2,7 @@
 const finite = (n, max) => Number.isFinite(n) && Math.abs(n) <= max
 const label = (s,n) => typeof s === 'string' && s.trim() && s.length <= n && !/[<>\x00-\x1f]/.test(s)
 export function validateManifest(m) {
-  if (m?.api !== 2) throw Error('该插件与当前版本不兼容，请使用适用于 WhatHappen 2.0 的插件包')
+  if (m?.api !== 2) throw Error('该插件与当前版本不兼容，请使用支持插件 API 2 的插件包')
   if (typeof m.id !== 'string' || !/^[a-z][a-z0-9_-]{1,31}$/.test(m.id) ||
       ['generic','constructor','prototype'].includes(m.id) ||
       typeof m.version !== 'string' || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(m.version) ||
