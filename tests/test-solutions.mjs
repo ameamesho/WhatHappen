@@ -51,7 +51,7 @@ try {
   await manage('resetPatch',id)
   assert.equal((await status()).enabled,false)
   await manage('enable',id)
-  await manage('install',null,read('../packages/UMAD-1.1.2.whp'))
+  await manage('install',null,read(`../packages/UMAD-${JSON.parse(read('../plugins/UMAD/manifest.json')).version}.whp`))
   assert.equal((await reload()).inferRoles,undefined)
   await manage('full',id)
   assert.equal(typeof (await reload()).inferRoles,'function')

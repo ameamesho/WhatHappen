@@ -14,7 +14,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(),'wh-store-'))
 process.env.RAIDSCOPE_STATE=process.env.RAIDSCOPE_CONNECTOR_DIR=process.env.RAIDSCOPE_GAME=temp
 const read=f=>fs.readFileSync(new URL(f,import.meta.url))
 const training=read('../packages/TRAINING-1.0.0.whp')
-const umad=read('../packages/UMAD-1.1.2.whp')
+const umad=read(`../packages/UMAD-${JSON.parse(read('../plugins/UMAD/manifest.json')).version}.whp`)
 const {manage}=await import('../plugin-store.mjs')
 await import('../plugins.mjs')
 function change(fields) {

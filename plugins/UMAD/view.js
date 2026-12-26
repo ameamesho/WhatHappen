@@ -13,6 +13,7 @@ registerView('umad', {
   },
   fixed: b => !b.p2 && !b.p5,
   overlay({p,t,T,X,Y,points}) {
+    this.callouts(p,t,X,Y,points)
     const resolution = p.events.findLast((e) => e.lines && t >= e.t && t - e.t < 3500)
     const lineFor = (h) => resolution?.lines.find((l) => l.x === h.x && l.y === h.y)
     const holes = (p.holes || []).filter((h) => h.start <= t && t < h.end)
@@ -145,10 +146,11 @@ registerView('umad', {
         t >= a.hit && t < a.end && /^(BB55|C65[345])$/.test(a.skill) && (a.estimated || a.skill === 'BB55'))
       const ring = showAoes && p.aoes?.find(a => a.estimated && t >= a.hit && t < a.end &&
         (a.skill === 'BAF4' || a.skill === 'BAF6'))
+      const inferred = showAoes && p.aoes?.some(a=>a.estimated && t>=a.start && t<a.end)
       const caption = ring ? (ring.skill === 'BAF4' ? '烈焰' : '混沌之水') + ' · 圆心估算'
-        : impact && (impact.skill === 'BB55'
+        : impact ? (impact.skill === 'BB55'
         ? '核爆扩散 · 25m' + (impact.estimated ? '（圆心估算）' : '')
-        : '魔击 · 部分圆心估算')
+        : '魔击 · 部分圆心估算') : inferred && !holes.length ? '含估算位置或方向' : ''
       if (e?.pitFall && e.bossOffset) {
         text(e.title + '   ' + e.pitSummary, 44, 780, 16, T.danger, 'left', true, 664)
         text(e.bossOffset, 44, 804, 15, T.textSub, 'left', true, 664)
@@ -194,8 +196,10 @@ registerView('umad', {
           action === '踩塔' ? T.healer : T.textSub, 'left', true)
       }
       if (round) text('第 ' + round + ' 轮', tagLeft + 166, y + 15, 13, T.textSub, 'left')
-    } else if (timers[i].length) return false
-    else if (activeTags.some(b => b.role === a.role && b.route)) {
+    } else if (timers[i].length) {
+      // WhatHappen 2.1.0 draws the built-in countdown row on a truthy badge response.
+      return true
+    } else if (activeTags.some(b => b.role === a.role && b.route)) {
       const mj = activeTags.find(b => b.role === a.role && b.route)
       text(mj.label + '麻  ·  ' + mj.route, tagLeft, y + 15, 14, T.warn, 'left', true)
     } else if (activeTags.some(b => b.role === a.role && b.label.endsWith('触发死超'))) {
@@ -205,7 +209,139 @@ registerView('umad', {
     } else return false
     return true
   },
-  aoe({a,X,Y,scale,isHit}) {
+  callouts(p,t,X,Y,points) {
+    // Place callouts above the waymarks, with a leader to the actual origin.
+    if (showAoes) {
+      const labels=[]
+      for (const a of p.aoes ?? []) {
+        if (t<a.start || t>=a.end) continue
+        if (a.kind==='arrow' && a.ownerJob) {
+          // Keep each label attached to the outer rim as players move through the tile.
+          const angle=Math.atan2(a.y-100,a.x-100)
+          const offset=Math.abs(X(a.x+a.r)-X(a.x))+9
+          const x=X(a.x)+offset*Math.cos(angle), y=Y(a.y)+offset*Math.sin(angle)
+          g.save()
+          g.globalAlpha=Math.min(1,(t-a.start)/180,(a.end-t)/250)
+          box(x-14,y-14,28,28,'#1a102d',14)
+          strokeBox(x-14,y-14,28,28,'#fbd96e',14,1.6)
+          text(a.ownerJob,x,y,18,'#fff3bb','center',true)
+          g.restore()
+          continue
+        }
+        const label=a.kind==='wave'?'冲击波 '+a.step:a.kind==='proximity'?'本影爆碎':
+          a.kind==='repel'?'真空波':a.skill==='BB16'?'真眼':a.skill==='BB17'?'假眼':''
+        if (!label) continue
+        const color=a.kind==='wave'?'#e6b8ff':a.kind==='proximity'?'#ff987c':
+          a.kind==='repel'?'#89fff2':a.skill==='BB16'?'#d8b4fe':'#ffe57b'
+        const x=X(a.x),y=Y(a.y),w=label.length>3?86:64
+        let best
+        for (let i=0;i<16;i++) {
+          const theta=i*Math.PI/8
+          const px=x+Math.cos(theta)*84,py=y+Math.sin(theta)*74
+          if (px<40+w/2 || px>712-w/2 || py<100 || py>740) continue
+          const crowd=points.filter(v=>v && Math.abs(X(v[1])-px)<w/2+32 &&
+            Math.abs(Y(v[2])-py)<61).length
+          const overlap=labels.some(v=>Math.abs(v.x-px)<92 && Math.abs(v.y-py)<36)
+          const score=crowd*2000+(overlap?20000:0)+Math.hypot(px-X(100),py-Y(100))
+          if (!best || score<best.score) best={x:px,y:py,score}
+        }
+        if (!best) continue
+        labels.push(best)
+        g.save()
+        g.beginPath()
+        g.moveTo(x,y)
+        g.lineTo(best.x,best.y)
+        g.lineWidth=4
+        g.strokeStyle='#111827'
+        g.stroke()
+        g.lineWidth=2
+        g.strokeStyle=color
+        g.stroke()
+        box(best.x-w/2,best.y-13,w,26,'#0c1221ee',7)
+        strokeBox(best.x-w/2,best.y-13,w,26,color,7,1.5)
+        text(label+(a.estimated?'*':''),best.x,best.y,14,color,'center',true)
+        g.restore()
+      }
+    }
+  },
+  aoe({a,X,Y,scale,isHit,t,end}) {
+    if (a.kind==='wave' || a.kind==='proximity' || a.kind==='repel') {
+      // These rings are visual pulses, not a safe-distance threshold.
+      const wave = a.kind==='wave', push = a.kind==='repel'
+      const x=X(a.x), y=Y(a.y), progress=isHit ? (t-a.hit)/(end-a.hit) : (t-a.start)/(a.hit-a.start)
+      const tone=wave?'171, 70, 255':push?'88, 224, 222':'255, 104, 76'
+      const alpha = isHit ? Math.min(1,(1-progress)*2) : 0.75+progress*0.25
+      g.globalAlpha=alpha
+      g.beginPath()
+      g.arc(X(100),Y(100),20*scale,0,2*Math.PI)
+      g.clip()
+      if (!push) {
+        const grad=g.createRadialGradient(x,y,0,x,y,40*scale)
+        if (wave) {
+          grad.addColorStop(0,'#f9d6ff')
+          grad.addColorStop(0.045,'#da83fff0')
+          grad.addColorStop(0.16,'#7a24dda6')
+        } else grad.addColorStop(0,'rgba('+tone+','+(isHit?0.76:0.47)+')')
+        grad.addColorStop(0.42,'rgba('+tone+','+(isHit?0.29:0.12)+')')
+        grad.addColorStop(1,'rgba('+tone+',0)')
+        g.fillStyle=grad
+        g.fillRect(X(80),Y(80),scale*40,scale*40)
+      }
+      g.translate(x,y)
+      g.lineCap='round'
+      g.lineJoin='round'
+      for (let i=0;i<3;i++) {
+        const f=(progress+i/3)%1
+        const radius=scale*(1+f*(push?7:isHit?30:11))
+        g.strokeStyle='rgba('+tone+','+(1-f)+')'
+        g.lineWidth=3.5
+        g.beginPath()
+        g.arc(0,0,radius,0,Math.PI*2)
+        if (wave) {
+          g.lineWidth=10
+          g.stroke()
+          g.lineWidth=3
+          g.strokeStyle='rgba(241, 197, 255,'+(1-f)+')'
+        }
+        g.stroke()
+      }
+      if (push) for (let i=0;i<8;i++) {
+        g.rotate(Math.PI/4)
+        const x=scale*(4+progress*2)
+        g.beginPath()
+        g.moveTo(x-10,-8)
+        g.lineTo(x,0)
+        g.lineTo(x-10,8)
+        g.strokeStyle='#113b4c'
+        g.lineWidth=6
+        g.stroke()
+        g.strokeStyle='#a5fff7'
+        g.lineWidth=3
+        g.stroke()
+      }
+      g.beginPath()
+      g.arc(0,0,7,0,Math.PI*2)
+      g.fillStyle='#fff'
+      g.fill()
+      g.strokeStyle='rgb('+tone+')'
+      g.lineWidth=4
+      g.stroke()
+      return true
+    }
+    if (a.style==='stomp') {
+      g.globalAlpha=isHit?(end-t)/(end-a.hit):1
+      g.beginPath()
+      g.arc(X(a.x),Y(a.y),a.r*scale,0,Math.PI*2)
+      g.fillStyle=isHit?'#6fcfff99':'#3b82f64a'
+      g.fill()
+      g.strokeStyle='#a1ddff'
+      g.lineWidth=3
+      g.stroke()
+      const x=X(a.x),y=Y(a.y)-a.r*scale+13
+      box(x-28,y-11,56,22,'#132745ec',6)
+      text(isHit?'塔 '+a.count+'人':'跺脚',x,y,14,'#dbf5ff','center',true)
+      return true
+    }
     if (a.kind !== 'stars') return false
     const palette = { 火: '#ff974d', 冰: '#60caff', 雷: '#ffe358' }
     for (const b of [...a.inactive, ...a.points]) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { checkP2, collectP2 } from '../plugins/UMAD/mechanics/umad-p2.mjs'
+import { checkP2, collectP2, triangleHits } from '../plugins/UMAD/mechanics/umad-p2.mjs'
 import { review } from '../core.mjs'
 import { Source } from '../source.mjs'
 import { reportFight } from '../adapters/fflogs-fight.mjs'
@@ -64,7 +64,9 @@ console.log('PASS P2 分组、换位、缺记录、点名与波及、双T距离'
   collectP2(a, '21', hit, 3000)
   collectP2(a, '261', ['261', '', 'Change', '4001', 'PosX', 100, 'PosY', 80], 4500)
   collectP2(a, '21', hit, 5000)
-  assert.deepEqual(a.p2aoe.map(r => [r.sx, r.sy]), [[91.34, 115], [100, 80]])
+  collectP2(a, '21', hit, 7000)
+  collectP2(a, '271', { 2: '4001', 6: 100, 7: 110 }, 6910)
+  assert.deepEqual(triangleHits(a).map(r => [r.sx, r.sy]), [[91.34, 115], [100, 80], [100, 110]])
 }
 function checkTriangles(r) {
   const circles = r.aoes.filter(a => a.skill === 'BAE0')

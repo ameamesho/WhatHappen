@@ -11,6 +11,10 @@ export function collectP2(a, k, x, t) {
     const ix = k === '271' ? 6 : x.indexOf('PosX') + 1
     const iy = k === '271' ? 7 : x.indexOf('PosY') + 1
     if (!ix || !iy || !(+x[ix] > 0 && +x[iy] > 0)) return
+    // File order can put the move after the action, even with an earlier timestamp.
+    const history = a.triangleMoves ??= new Map()
+    if (!history.has(id)) history.set(id,[])
+    history.get(id).push({t,sx:+x[ix],sy:+x[iy]})
     const positions = (a.p2Positions ??= new Map())
     if (!(positions.get(id)?.t > t)) {
       const ih = k === '271' ? 3 : x.indexOf('Heading') + 1
@@ -20,14 +24,23 @@ export function collectP2(a, k, x, t) {
     }
   }
   if (k === 'ff-triangle' || ((k === '21' || k === '22') && x[4] === 'BAE0')) {
-    const pos = k === 'ff-triangle' ? { t, sx: x.sx, sy: x.sy } : a.p2Positions?.get(x[2])
-    if (pos && t - pos.t >= 0 && t - pos.t <= 800)
-      a.p2aoe.push({ type: 'hit', skill: 'BAE0', t, id: x[2], sx: pos.sx, sy: pos.sy })
+    if (k === 'ff-triangle') a.p2aoe.push({ type:'hit', skill:'BAE0', t, id:x[2], sx:x.sx, sy:x.sy })
+    else (a.trianglePackets ??= []).push({t,id:x[2]})
     return
   }
   // The two BACF helpers do not share Kefka's position.
   if (k === '20' && x[4] === 'C487' && +x[9] > 0 && +x[10] > 0) a.wingCenter = [+x[9], +x[10]]
   if (k === '264' && x[3] === 'BACF' && x[10]) (a.wingTargets ??= new Map()).set(x[2], { t, id: x[10] })
+}
+
+export function triangleHits(a) {
+  const hits=[]
+  for (const {t,id} of a.trianglePackets ?? []) {
+    const pos=a.triangleMoves?.get(id)?.filter(v=>v.t<=t && t-v.t<=800)
+      .sort((a,b)=>b.t-a.t)[0]
+    if (pos) hits.push({type:'hit',skill:'BAE0',t,id,sx:pos.sx,sy:pos.sy})
+  }
+  return hits
 }
 
 function towers(p, party, badges, begin, end, rules) {

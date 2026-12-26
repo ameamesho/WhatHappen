@@ -1,3 +1,4 @@
+import { directions } from './mechanics/umad-p1.mjs'
 import umad, { umadTarget } from './mechanics/umad.mjs'
 
 // Cast starts usually have duration but no position. A reused helper can
@@ -33,6 +34,7 @@ export function indexMechanics(events) {
   // casts with interchangeable simultaneous helpers, after exact matches.
   const consumed = new Set(completions.values())
   const spatial = new Set([
+    0xbb00, 0xbb01, 0xbb0d, 0xbaf0, 0xbb13, 0xc396, 0xbb38,
     0xc183, 0xbb3c, 0xbb37, 0xba98, 0xba9b, 0xba9e, 0xba9f, 0xbaa0, 0xbaa1, 0xbacd, 0xbace,
   ])
   const remaining = events.filter(
@@ -105,18 +107,6 @@ export function trackBoss(p, stage, id, npc, pos, t, heading) {
     boss.track.push([t, pos.x / 100, pos.y / 100, h, radius])
 }
 
-// Status directions checked against ACT 1EC023 arrows. Resolve the two
-// placements by expiry, not by application order (the same ID can repeat).
-const directions = {
-  '130C': Math.PI,
-  '130D': 0,
-  '130E': Math.PI / 2,
-  '130F': -Math.PI / 2,
-  '13D7': Math.PI,
-  '13D8': 0,
-  '13D9': Math.PI / 2,
-  '13DA': -Math.PI / 2,
-}
 export function restoreObjects(p, objects) {
   const a = p.encounter
   if (!a) return
@@ -130,7 +120,7 @@ export function restoreObjects(p, objects) {
     if (!status || !Number.isFinite(x + y) || Math.hypot(x - 100, y - 100) > 21) continue
     const h = directions[status.key]
     if (h == null) continue
-    a.arrows.push({ x, y, h, start: t, end: Math.min(phaseEnd(1), t + 19000), estimated: true })
+    a.arrows.push({ x, y, h, owner: id, start: t, end: Math.min(phaseEnd(1), t + 19000), estimated: true })
   }
   // BAAF helper locations are the earlier BAAC fields. Validate them against
   // an actual target at placement before drawing a persistent field.

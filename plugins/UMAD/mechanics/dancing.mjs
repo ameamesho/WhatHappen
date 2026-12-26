@@ -1,11 +1,12 @@
+import { collectRange, addRanges } from './ranges.mjs'
 import { kefkaAoes } from './kefka.mjs'
 // All times are ACT timestamps. Keep marker assignments distinct from actual hit recipients.
 import { collectFields, fieldAoes } from './element-fields.mjs'
 import { collectCross, checkCross } from './grandcross.mjs'
 import { defaults } from '../solutions/defaults.mjs'
 import { assessLines } from '../solutions/blackholes.mjs'
-import { checkP1, collectP1, waveTowers } from './umad-p1.mjs'
-import { checkP2, collectP2 } from './umad-p2.mjs'
+import { checkP1, collectP1, waveTowers, arrowOwners } from './umad-p1.mjs'
+import { checkP2, collectP2, triangleHits } from './umad-p2.mjs'
 import { p3Impacts } from './p3-impacts.mjs'
 import { checkP3, collectP3 } from './umad-p3.mjs'
 import { checkMagic, collectMagic } from './umad-p4.mjs'
@@ -55,6 +56,7 @@ export function collect(p, k, x, t) {
     for (const boss of p.bosses) if (!boss.end && boss.id !== a.finalId) boss.end = t
   }
   const phase = p.phases.at(-1)[1]
+  if (p.origin !== 'fflogs') collectRange(a,phase,k,x,t)
   collectFields(a, phase, k, x, t)
   if (phase === 1) collectP1(a, k, x, t)
   if (phase === 5) collectP5(a, k, x, t)
@@ -142,7 +144,9 @@ export function collect(p, k, x, t) {
           h = hIdx >= 0 ? +x[hIdx + 1] : 0
         if (Number.isFinite(px + py)) {
           if (bid === '1EC022') a.pools.push({ id: x[3], x: px, y: py, start: t, end: null })
-          else a.arrows.push({ id: x[3], x: px, y: py, h: Number.isFinite(h) ? h : 0, start: t, end: null })
+          // The same tile may have two Add lines at the same timestamp as ModelStatus changes.
+          else if (!a.arrows.some(ar => ar.id === x[3] && ar.start === t))
+            a.arrows.push({ id: x[3], x: px, y: py, h: Number.isFinite(h) ? h : 0, start: t, end: null })
         }
       }
     } else if (x[2] === 'Remove') {
@@ -483,8 +487,9 @@ export function analyze(p, party, rules = defaults) {
   kefkaAoes(a.p3, aoes)
   checkMagic(p, entry, group, aoes, rules)
   checkP5(p, party, entry, badges, group, aoes, rules)
+  addRanges(p,aoes,group)
   const actToCanvas = (h) => Math.atan2(Math.cos(h), Math.sin(h))
-  const p2raw = a.p2aoe || []
+  const p2raw = [...(a.p2aoe || []), ...triangleHits(a)]
   const p1raw = a.p1aoe || []
   const p2Hits = (skill) => p2raw.filter((r) => r.type === 'hit' && r.skill === skill)
   const p1Meta = (skill, id, t) =>
@@ -520,10 +525,13 @@ export function analyze(p, party, rules = defaults) {
   }
 
   // P1.2 唰啦啦传送地面箭头 (BNpcID=1EC023, 半径 2m 方向箭头)
+  const owners = arrowOwners(a)
   for (const ar of a.arrows || []) {
+    const ownerJob = find(owners.get(ar))?.job
     const end = ar.end ?? Math.min(p.end, ar.start + 22000)
     aoes.push({
       kind: 'arrow',
+      ...(/^[\u4e00-\u9fff]$/.test(ownerJob) && { ownerJob }),
       start: ar.start,
       hit: end,
       end,

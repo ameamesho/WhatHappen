@@ -1,3 +1,4 @@
+import { ffRange } from './mechanics/ranges.mjs'
 import { indexMechanics, restoreObjects, tower, trackBoss } from './fflogs-fields.mjs'
 import { collect } from './mechanics/dancing.mjs'
 import { ffMagic } from './mechanics/umad-p4.mjs'
@@ -42,6 +43,10 @@ export function consume({p, d, phaseID, review, actors, member, hex, heading, ok
       snapshots.get(id).push(e.timestamp)
     }
   for (const {e,t,src,dst,target,ability,k,type,stage,resources} of rows) {
+    if (actors.get(e.sourceID)?.type === 'NPC' && ['cast','begincast','calculateddamage'].includes(type)) {
+      if (!p.encounter) collect(p,'init',{},t)
+      ffRange(p.encounter,e,k,target,heading,completions.get(e))
+    }
     trackBoss(p, stage, src, actors.get(e.sourceID)?.gameID, e.sourceResources, t, heading)
     trackBoss(p, stage, dst, actors.get(e.targetID)?.gameID, e.targetResources, t, heading)
     if (type === 'cast' && actors.get(e.sourceID)?.type === 'NPC' && ['BAA9','BABA','BB13'].includes(k)) {
