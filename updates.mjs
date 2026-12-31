@@ -1,3 +1,4 @@
+import {download} from './update-download.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {spawn} from 'node:child_process'
@@ -8,7 +9,7 @@ import {manage} from './plugin-store.mjs'
 import {unpack,sha,maxPackage} from './whp.mjs'
 import {managed} from './update-worker.mjs'
 
-export const version='2.2.0'
+export const version='2.2.1'
 const root=import.meta.dirname
 const repo='ameamesho/WhatHappen'
 const state=path.resolve(process.env.RAIDSCOPE_STATE||path.join(root,'state'))
@@ -44,17 +45,6 @@ export function choices(items,installed,channel,current=version) {
     const local=a.id==='core'?current:installed.find(p=>p.manifest.id===a.id)?.manifest.version
     return {...a,local,blocked:compare(a.minCore,current)>0,action:!local?'new':compare(a.version,local)>0?'upgrade':'current'}
   })
-}
-async function download(url,limit,timeout) {
-  const r=await fetch(url,{signal:AbortSignal.timeout(timeout),headers:{'User-Agent':'WhatHappen/'+version}})
-  if(!r.ok||Number(r.headers.get('content-length'))>limit) throw Error('无法获取更新文件，请检查 GitHub 连接')
-  let size=0
-  const chunks=[]
-  for await(const chunk of r.body) {
-    if((size+=chunk.length)>limit) throw Error('更新文件过大')
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks)
 }
 export async function fetchCatalog() {
   const stamp=Date.now()
@@ -151,4 +141,3 @@ export function updates(inCombat,shutdown) {
   if(config.auto && (!process.env.RAIDSCOPE_STATE||process.env.WH_CHECK_UPDATES==='1')) void request('check').catch(()=>{})
   return request
 }
-

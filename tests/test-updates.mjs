@@ -67,7 +67,7 @@ if(zip && process.argv.includes('--browser')){
   fs.writeFileSync(path.join(tmp,'pkg.bin'),bytes)
   fs.writeFileSync(path.join(tmp,'catalog.json'),catalog)
   const child=spawn(path.join(root,'runtime/node.exe'),['--import',pathToFileURL(fixture).href,path.join(root,'app.mjs'),'ui','--quiet'],
-    {cwd:tmp,windowsHide:true,env:{...process.env,WH_CHECK_UPDATES:'1'}})
+    {cwd:tmp,windowsHide:true,env:{...process.env,NO_PROXY:'*',WH_CHECK_UPDATES:'1'}})
   child.stderr.pipe(process.stderr)
   const browser=new CdpBrowser()
   try{
