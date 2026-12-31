@@ -16,15 +16,15 @@
       {
         "channel": "stable",
         "minCore": "2.2.0",
-        "file": "WhatHappen-2.2.0-win-x64.zip",
-        "sha256": "9f59865a61205cbcbc5c6984aeace14fe2c571ea164385983b81f6c67504ab4f",
+        "file": "WhatHappen-2.2.1-win-x64.zip",
+        "sha256": "460b08e36e795b24228a41126ce2aca5afc31cdf2f1d7ebaff1f858334046c7a",
         "id": "core",
-        "version": "2.2.0",
+        "version": "2.2.1",
         "name": "WhatHappen",
-        "changes": "新增本体更新与副本插件发现，支持启动检查、正式版和测试版渠道。更新前校验签名及文件完整性，保留配置、已安装插件与回放。",
-        "tag": "v2.2.0"
+        "changes": "修复更新目录与 GitHub 附件使用不同网络路径时的下载失败。更新请求支持系统代理和 HTTPS_PROXY，代理失败时重试直连。",
+        "tag": "v2.2.1"
       }
     ]
   },
-  "signature": "C7LNAEgq5tFHwdcAJCKnFuF0caVMrFZ+dfFEDKWoM1ShSfnYq+agYhP/1oUSZhVlG8kq+Z1cZdJ8ttfMfvS3dg=="
+  "signature": "XdG7s+qHaSqX25QDo9OLR0pfQ3f4Umyr5XmCn0hUChInUNswEq6NIZiIyMtdOXzObI2rB9T9zdl2dOgcIp0W8Q=="
 }
