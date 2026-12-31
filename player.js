@@ -238,10 +238,10 @@ function menu(p) {
     for (const [i, [start, phase]] of p.phases.entries()) {
       const end = p.phases[i + 1]?.[0] ?? Infinity
       if (end <= from || start > p.end) continue
-      const parent = button(phases, 'P' + phase, Math.max(start, from))
+      const parent = button(phases, phaseName(p, phase), Math.max(start, from))
       parent.className = 'phase'
       parent.dataset.phase = phase
-      const row = group('P' + phase + ' 机制')
+      const row = group(phaseName(p, phase) + ' 机制')
       row.hidden = true
       parent.setAttribute('aria-expanded', 'false')
       row.className = 'mechanisms'

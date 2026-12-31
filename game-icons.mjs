@@ -2,8 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { crc32, inflateRawSync, deflateSync } from 'node:zlib'
 // The index2 entries are sorted by the inverted CRC32 of the full asset path.
-function pack(game, kind) {
-  const base = path.join(game, 'sqpack', 'ffxiv', kind + '0000.win32.')
+export function openSqPack(base, readModel) {
   if (fs.statSync(base + 'index2').size > 32 * 1024 * 1024) throw Error('invalid index')
   const idx = fs.readFileSync(base + 'index2')
   const header = idx.readUInt32LE(12)
@@ -36,9 +35,9 @@ function pack(game, kind) {
         count = first.readUInt32LE(20)
       if (
         baseOffset > 65536 ||
-        count > 1024 ||
+        (type !== 3 && count > 1024) ||
         first.readUInt32LE(8) > 16000000 ||
-        ![2, 4].includes(type)
+        !(type === 2 || type === 4 || (type === 3 && readModel))
       )
         throw Error('header')
       const h = get(0, baseOffset),
@@ -49,15 +48,16 @@ function pack(game, kind) {
           raw = header.readUInt32LE(12)
         if (compressed > 32000 || raw > 32000) throw Error('block')
         const b = get(baseOffset + offset + 16, compressed === 32000 ? raw : compressed)
-        parts.push(compressed === 32000 ? b : inflateRawSync(b, { maxOutputLength: 32000 }))
+        return compressed === 32000 ? b : inflateRawSync(b, { maxOutputLength: 32000 })
       }
+      if (type === 3) return readModel(h, block)
       if (type === 2) {
-        for (let i = 0; i < count; i++) block(h.readUInt32LE(24 + i * 8))
+        for (let i = 0; i < count; i++) parts.push(block(h.readUInt32LE(24 + i * 8)))
       } else {
         parts.push(get(baseOffset, 80))
         let pos = h.readUInt32LE(24)
         for (let j = 0; j < h.readUInt32LE(40); j++) {
-          block(pos)
+          parts.push(block(pos))
           pos += h.readUInt16LE(24 + count * 20 + j * 2)
         }
       }
@@ -87,6 +87,43 @@ function sheet(ex, name, visit) {
     }
   }
 }
+// Shared with the offline arena builder. UI PNG scanlines have a leading filter byte.
+export function decodeBC1(tex, pixels, padding = 0) {
+  const w = tex.readUInt16LE(8), h = tex.readUInt16LE(10), stride = 4 * w + padding
+  let pos = tex.readUInt32LE(28)
+  if (tex.readUInt32LE(4) !== 0x3420 || pixels.length !== h * stride ||
+      pos + Math.ceil(w / 4) * Math.ceil(h / 4) * 8 > tex.length) throw Error('invalid BC1 texture')
+  // BC1 blocks use two RGB565 endpoints and two-bit indices.
+  const color = (v) =>
+    [((v >> 11) * 255) / 31, (((v >> 5) & 63) * 255) / 63, ((v & 31) * 255) / 31].map(Math.round)
+  for (let y = 0; y < h; y += 4)
+    for (let x = 0; x < w; x += 4, pos += 8) {
+      const lo = tex.readUInt16LE(pos),
+        hi = tex.readUInt16LE(pos + 2)
+      const a = color(lo),
+        b = color(hi)
+      const palette =
+        lo > hi
+          ? [
+              a,
+              b,
+              a.map((c, i) => Math.floor((2 * c + b[i]) / 3)),
+              b.map((c, i) => Math.floor((2 * c + a[i]) / 3)),
+            ]
+          : [a, b, a.map((c, i) => Math.floor((c + b[i]) / 2)), [0, 0, 0]]
+      const indices = tex.readUInt32LE(pos + 4)
+      for (let i = 0; i < 16; i++) {
+        const xx = x + (i % 4),
+          yy = y + (i >> 2)
+        if (xx >= w || yy >= h) continue
+        const offset = yy * stride + padding + 4 * xx
+        const idx = (indices >>> (2 * i)) & 3
+        pixels.set(palette[idx], offset)
+        pixels[offset + 3] = lo <= hi && idx === 3 ? 0 : 255
+      }
+    }
+}
+
 // Read the first mip of UI textures. Output is RGBA with one PNG filter byte per row.
 function png(tex) {
   const w = tex.readUInt16LE(8),
@@ -97,35 +134,7 @@ function png(tex) {
   const pixels = Buffer.alloc(h * stride)
   let pos = tex.readUInt32LE(28)
   if (format === 0x3420) {
-    // BC1 blocks use two RGB565 endpoints and two-bit indices.
-    const color = (v) =>
-      [((v >> 11) * 255) / 31, (((v >> 5) & 63) * 255) / 63, ((v & 31) * 255) / 31].map(Math.round)
-    for (let y = 0; y < h; y += 4)
-      for (let x = 0; x < w; x += 4, pos += 8) {
-        const lo = tex.readUInt16LE(pos),
-          hi = tex.readUInt16LE(pos + 2)
-        const a = color(lo),
-          b = color(hi)
-        const palette =
-          lo > hi
-            ? [
-                a,
-                b,
-                a.map((c, i) => Math.floor((2 * c + b[i]) / 3)),
-                b.map((c, i) => Math.floor((2 * c + a[i]) / 3)),
-              ]
-            : [a, b, a.map((c, i) => Math.floor((c + b[i]) / 2)), [0, 0, 0]]
-        const indices = tex.readUInt32LE(pos + 4)
-        for (let i = 0; i < 16; i++) {
-          const xx = x + (i % 4),
-            yy = y + (i >> 2)
-          if (xx >= w || yy >= h) continue
-          const offset = yy * stride + 1 + 4 * xx
-          const idx = (indices >>> (2 * i)) & 3
-          pixels.set(palette[idx], offset)
-          pixels[offset + 3] = lo <= hi && idx === 3 ? 0 : 255
-        }
-      }
+    decodeBC1(tex, pixels, 1)
   } else {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
@@ -169,8 +178,9 @@ function png(tex) {
 }
 
 export function openGame(game) {
-  const ex = pack(game, '0a'),
-    ui = pack(game, '06')
+  const pack = kind => openSqPack(path.join(game, 'sqpack', 'ffxiv', kind + '0000.win32.'))
+  const ex = pack('0a'),
+    ui = pack('06')
   const icons = {},
     names = {},
     actions = {},

@@ -2,6 +2,9 @@ const encounterViews = new Map()
 function registerView(id, renderer) {
   encounterViews.set(id, renderer)
 }
+function phaseName(p, phase) {
+  return p.display?.phaseNames?.[phase] || 'P' + phase
+}
 const cv = document.querySelector('canvas'),
   g = cv.getContext('2d')
 const THEMES = {
@@ -538,7 +541,7 @@ function draw(t) {
   box(146, 26, 1, 20, T.borderStrong, 0)
   text(p.zone.name, 162, 36, 20, T.text, 'left', true, 480)
   const metaText =
-    '#' + p.no + '  ·  ' + (p.mod !== 'generic' ? 'P' + last(p.phases, t)[1] : '通用') + '  ·  ' + p.outcome
+    '#' + p.no + '  ·  ' + (p.mod !== 'generic' ? phaseName(p,last(p.phases, t)[1]) : '通用') + '  ·  ' + p.outcome
   text(
     metaText,
     hasControls ? 1352 : 728,
@@ -624,7 +627,7 @@ function draw(t) {
   if (bg.src.startsWith('data:image/png')) {
     box(69, 115, 616, 616, T.mapWash, 0)
     strokeBox(69.5, 115.5, 615, 615, T.border, 4, 1)
-  } else if (bg.src.startsWith('data:image/webp')) {
+  } else if (bg.src.startsWith('data:image/webp') || renderer?.roundArena) {
     g.beginPath()
     g.arc(377, 423, 308, 0, Math.PI * 2)
     g.strokeStyle = T.border
@@ -634,6 +637,7 @@ function draw(t) {
     strokeBox(69.5, 115.5, 615, 615, T.border, 4, 1)
   }
 
+  const activeAoes = []
   // Generic AoE Mechanic Layer (above arena background, below boss ring / waymarks / players)
   if (showAoes && p.aoes?.length) {
     const traceAoePath = (a) => {
@@ -709,7 +713,6 @@ function draw(t) {
     else g.rect(69, 115, 616, 616)
     g.clip()
 
-    const activeAoes = []
     const exaByLane = new Map()
     for (const a of p.aoes) {
       const end = a.end ?? a.hit + 380
@@ -1221,6 +1224,8 @@ function draw(t) {
   }
 
   for (const [i, [x, y]] of Object.entries(marks)) {
+    if (renderer?.coversWaymark && activeAoes.some(([a]) =>
+      renderer.coversWaymark(a,X(x)-X(a.x),Y(y)-Y(a.y),t))) continue
     beginMarker(X(x),Y(y))
     const label = 'ABCD1234'[i] || ''
     const col = ['#f87171', '#facc15', '#60a5fa', '#c084fc'][i % 4]
@@ -1506,7 +1511,7 @@ function draw(t) {
   const e =
     p.events.findLast((v) => v.t <= t && v.warn && t - v.t < 4000) ||
     p.events.findLast((v) => v.t <= t && t - v.t < 5000)
-  if (renderer?.footer) renderer.footer({p,t,T,e}, overlay)
+  if (renderer?.footer) renderer.footer({p,t,T,e,bg}, overlay)
   else {
     drawBossHealth(p, t, T)
     const cast = bossCastAt(p.casts, t)

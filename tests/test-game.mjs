@@ -3,6 +3,29 @@ import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { jobs } from '../core.mjs'
+import { decodeBC1 } from '../game-icons.mjs'
+
+// The offline renderer uses tightly packed RGBA. The icon path reserves a filter byte per row.
+{
+  const texture=Buffer.alloc(88)
+  texture.writeUInt32LE(0x3420,4)
+  texture.writeUInt16LE(4,8)
+  texture.writeUInt16LE(4,10)
+  texture.writeUInt32LE(80,28)
+  texture.writeUInt16LE(0xf800,80)
+  texture.writeUInt16LE(0x001f,82)
+  texture.fill(0xe4,84)
+  const rgba=Buffer.alloc(64), png=Buffer.alloc(68)
+  decodeBC1(texture,rgba)
+  decodeBC1(texture,png,1)
+  for (let i=0;i<4;i++) {
+    const row=rgba.subarray(i*16,i*16+16)
+    assert.deepEqual([...row],[255,0,0,255,0,0,255,255,170,0,85,255,85,0,170,255])
+    assert.equal(png[i*17],0)
+    assert.deepEqual(png.subarray(i*17+1,i*17+17),row)
+  }
+  assert.throws(()=>decodeBC1(texture.subarray(0,-1),rgba),/BC1/)
+}
 const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wh-game-'))
 process.env.RAIDSCOPE_STATE = state
 delete process.env.RAIDSCOPE_RESOURCES

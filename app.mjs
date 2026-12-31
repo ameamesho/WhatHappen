@@ -1,3 +1,4 @@
+import { updates } from './updates.mjs'
 import { manage } from './plugin-store.mjs'
 import { maxPackage } from './whp.mjs'
 import { forReport } from './plugins.mjs'
@@ -153,6 +154,7 @@ const uiClients = new Set()
 let closePromptTimer = null,
   uiEverConnected = false
 function serve() {
+  const update=updates(()=>!!source.engine.active||closing,close)
   connectors = manager(process.env.RAIDSCOPE_CONNECTOR_DIR || root, undefined, () => readSettings().cacheDir)
   const token = '/' + randomUUID() + '/'
   const server = http.createServer((req, res) => {
@@ -168,6 +170,15 @@ function serve() {
     }
     if (!req.url.startsWith(token)) return fail()
     const action = req.url.slice(token.length)
+    if (action === 'updates' && req.method === 'POST' && req.headers['x-raidscope'] === 'desktop') {
+      res.setHeader('Content-Type','application/json; charset=utf-8')
+      update(req.headers['x-update-action'],req.headers['x-update-id'],req.headers['x-update-version'])
+        .then(value=>res.end(JSON.stringify(value))).catch(e=>{
+          res.statusCode=400
+          res.end(JSON.stringify({error:/^[一-龥]/.test(e.message)?e.message:'操作失败，请检查网络、磁盘空间与目录权限'}))
+        })
+      return
+    }
     if (action === 'plugins' && req.method === 'POST' && req.headers['x-raidscope'] === 'desktop') {
       res.setHeader('Content-Type','application/json; charset=utf-8')
       void (async () => {
@@ -381,7 +392,7 @@ function serve() {
       res.setHeader('Content-Type', 'image/x-icon')
       return res.end(route === 'view.js' ? viewScript() : fs.readFileSync(path.join(root, route)))
     }
-    if (['index.html', 'player.js', 'view.js', 'settings.js', 'connections.js', 'plugin-panel.js'].includes(route)) {
+    if (['index.html', 'player.js', 'view.js', 'settings.js', 'connections.js', 'plugin-panel.js', 'update-panel.js'].includes(route)) {
       res.setHeader(
         'Content-Type',
         route.endsWith('html') ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8',
@@ -486,6 +497,12 @@ function serve() {
   })
   server.listen(0, '127.0.0.1', () => {
     const url = 'http://127.0.0.1:' + server.address().port + token
+    const stage=process.env.WH_UPDATE_CHECK
+    if(stage && /^\.wh-update-[a-f0-9-]{36}$/.test(stage)) {
+      fs.writeFileSync(path.join(root,stage,'ready'),'ok')
+      fs.rmSync(path.join(root,'.wh-update-error'),{force:true})
+      delete process.env.WH_UPDATE_CHECK
+    }
     console.log(url)
     const show = () => {
       spawn(findBrowserBinary(), ['--app=' + url], { detached: true, stdio: 'ignore' }).unref()

@@ -493,6 +493,10 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3.5v7"/></svg>
           <span>副本插件</span>
         </button>
+        <button type="button" class="st-tab" data-tab="updates" role="tab" aria-selected="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6"/></svg>
+          <span>检查更新</span><span class="st-tab-dot warn" id="stUpdateDot" hidden></span>
+        </button>
       </aside>
       <div class="st-body">
         <header class="st-head">
@@ -605,6 +609,7 @@
           </section>
 
           <section id="stPanePlugins" hidden></section>
+          <section id="stPaneUpdates" hidden></section>
           <section id="stPaneAccounts" hidden>
             <div class="st-card">
               <div class="st-row-setting">
@@ -631,7 +636,7 @@
 
   const $ = (id) => dialog.querySelector('#' + id)
   const TABS = ['dirs', 'style', 'accounts']
-  const TITLES = { plugins:'副本插件', dirs: '文件目录', style: '界面样式', accounts: '账号连接' }
+  const TITLES = { updates:'检查更新', plugins:'副本插件', dirs: '文件目录', style: '界面样式', accounts: '账号连接' }
   const GUIDE_COPY = {
     dirs: '配置本地目录，ACT 日志目录为必填项。',
     style: '选择外观主题与关闭行为。',
@@ -766,7 +771,10 @@
 
   function switchTab(tab, force = false) {
     dialog.querySelector('[data-tab="plugins"]').style.display = guided ? 'none' : ''
-    if (!TABS.includes(tab) && (tab !== 'plugins' || guided)) return
+    dialog.querySelector('[data-tab="updates"]').style.display = guided ? 'none' : ''
+    if (!TABS.includes(tab) && (!['plugins','updates'].includes(tab) || guided)) return
+    $('stPaneUpdates').hidden = tab !== 'updates'
+    if (tab === 'updates') $('stPaneUpdates').dispatchEvent(new Event('activate'))
     $('stPanePlugins').hidden = tab !== 'plugins'
     if (tab === 'plugins') $('stPanePlugins').dispatchEvent(new Event('activate'))
     if (!force && guided && tab !== 'dirs' && !hasValidLogDir()) {

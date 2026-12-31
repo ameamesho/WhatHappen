@@ -9,8 +9,8 @@ function check(ok) {
 }
 
 // Small ZIP32 subset. Never pass archive paths to a shell or an extraction utility.
-export function unpack(buf) {
-  check(buf.length >= 22 && buf.length <= maxPackage)
+export function unpack(buf, core=false) {
+  check(buf.length >= 22 && buf.length <= (core?128*1024*1024:maxPackage))
   const end = buf.length - 22
   const u16 = i => buf.readUInt16LE(i), u32 = i => buf.readUInt32LE(i)
   check(u32(end) === 0x06054b50 && !u32(end+4) && !u16(end+20))
@@ -34,7 +34,7 @@ export function unpack(buf) {
       u16(offset+6)===flags && u16(offset+26)===length && buf.subarray(offset+30,offset+30+length).equals(raw))
     const start=offset+30+length+u16(offset+28)
     total += size
-    check(start+packed<=boundary && size<=8*1024*1024 && total<=32*1024*1024)
+    check(start+packed<=boundary && size<=(core?160:8)*1024*1024 && total<=(core?192:32)*1024*1024)
     const input=buf.subarray(start,start+packed)
     const data=method===0?input:inflateRawSync(input,{maxOutputLength:size+1})
     check(data.length===size && crc32(data)===u32(i+16))

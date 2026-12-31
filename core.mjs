@@ -235,10 +235,30 @@ export class Engine {
       outcome: '进行中',
     })
     Object.defineProperty(p, 'raw', { value: [], writable: true })
-    for (const [id, v] of this.enemies)
-      if (v.hp > 1000000 && v.radius >= 2 && !(this.mod.hidden?.(v)))
+    for (const [id, v] of this.enemies) {
+      if (this.mod.bossVisible) this.updateBoss(p, id, v, t)
+      else if (v.hp > 1000000 && v.radius >= 2 && !(this.mod.hidden?.(v)))
         p.bosses.push({ id, track: [[t, v.x, v.y, v.heading, v.radius]] })
+    }
     for (const id of this.ids.length ? this.ids : [this.self]) this.join(p, id)
+  }
+  updateBoss(p, id, v, t) {
+    if (!p) return
+    let boss = p.bosses.findLast(b => b.id === id && !b.end)
+    if (this.mod.bossVisible && t < p.phases.at(-1)[0]) return
+    if (this.mod.bossVisible ? !this.mod.bossVisible(p, id, v) : this.mod.skipBoss?.(p, id, v)) {
+      if (boss) boss.end = t
+      return
+    }
+    if (this.mod.bossVisible || (v.hp > 1000000 && v.radius >= 2 && Number.isFinite(v.x + v.y))) {
+      if (!boss) {
+        boss = { id, track: [] }
+        const label = this.mod.bossLabel?.(v.npc)
+        if (label) boss.label = label
+        p.bosses.push(boss)
+      }
+      boss.track.splice(upperTime(boss.track, t), 0, [t, v.x, v.y, v.heading, v.radius])
+    }
   }
   join(p, id) {
     if (!player(id) || p.party.some((a) => a.id === id) || p.party.length >= 8) return
@@ -288,6 +308,7 @@ export class Engine {
         '29',
         '30',
         '33',
+        '34',
         '37',
         '38',
         '39',
@@ -295,12 +316,20 @@ export class Engine {
         '261',
         '270',
         '271',
+        '273',
       ].includes(k)
     )
       return
     const x = line.split('|'),
       t = Date.parse(x[1])
     if (!Number.isFinite(t)) return
+    // Let the encounter use director records or recover a missing pull boundary.
+    const action = this.mod.boundary?.(this.active, k, x, t)
+    if (action?.finish && this.active) {
+      if (!action.start) this.active.raw.push(line)
+      this.finish(action.end ?? t, action.finish)
+    }
+    if (action?.start && !this.active) this.begin(t)
     this.active?.raw.push(line)
     this.clock = Math.max(t, this.clock)
     if (k === '02') {
@@ -358,9 +387,21 @@ export class Engine {
     }
     const p = this.active
     if (p) p.end = Math.max(p.end, t)
+    // ACT may emit the initial memory snapshot before the zone change.
+    if (k === '03' && x[2]?.startsWith('4') && this.mod.seedEnemy) {
+      const seed = this.mod.seedEnemy(x)
+      if (seed) {
+        const v = { ...seed, ...this.enemies.get(x[2]) }
+        this.enemies.set(x[2], v)
+        this.updateBoss(p, x[2], v, t)
+      }
+    }
     if (p && this.mod.event) {
       try {
-        this.mod.event(p, k, x, t)
+        const phase = p.phases.at(-1)
+        this.mod.event(p, k, x, t, this.enemies)
+        if (this.mod.bossVisible && phase !== p.phases.at(-1))
+          for (const [id, v] of this.enemies) this.updateBoss(p, id, v, t)
       } catch (error) {
         console.error(p.mod, '事件解析失败，使用基础回放', error.message)
         this.mod = generic
@@ -371,6 +412,8 @@ export class Engine {
     if ((k === '270' || k === '271') && this.mod.followBoss?.(p, x[2])) {
       const boss = p.bosses.findLast(b => b.id === x[2] && !b.end)
       const enemy = this.enemies.get(x[2])
+      // A delayed movement packet must not extend a new visibility interval backwards.
+      if (this.mod.bossVisible && t < boss?.track[0]?.[0]) return
       if (boss && enemy && x[6] && x[7] && x[3] && Number.isFinite(+x[3]) &&
           this.mod.inBounds(+x[6], +x[7], this.mod.radius)) {
         const row = [t, +x[6], +x[7], +x[3], enemy.radius]
@@ -382,8 +425,8 @@ export class Engine {
     }
     if (k === '04' || (k === '261' && x[3]?.startsWith('4'))) {
       const id = k === '04' ? x[2] : x[3]
-      let boss = p?.bosses.findLast((b) => b.id === id && !b.end)
       if (k === '04' || x[2] === 'Remove') {
+        const boss = p?.bosses.findLast((b) => b.id === id && !b.end)
         if (p) endHealth(p, t, id)
         this.enemies.delete(id)
         if (boss) boss.end = t
@@ -403,19 +446,7 @@ export class Engine {
         if (prop && Number.isFinite(+x[i + 1])) v[prop] = +x[i + 1]
       }
       this.enemies.set(id, v)
-      if (
-        this.mod.skipBoss?.(p, id, v)
-      ) {
-        if (boss) boss.end = t
-        return
-      }
-      if (p && v.hp > 1000000 && v.radius >= 2 && Number.isFinite(v.x + v.y)) {
-        if (!boss) {
-          boss = { id, track: [] }
-          p.bosses.push(boss)
-        }
-        boss.track.splice(upperTime(boss.track, t), 0, [t, v.x, v.y, v.heading, v.radius])
-      }
+      this.updateBoss(p, id, v, t)
       return
     }
     if (k === '11') {

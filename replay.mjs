@@ -85,7 +85,7 @@ export function clip(r, full = false) {
     towers: r.towers.filter((b) => b.end + 800 >= from && b.start <= end),
     bosses: r.bosses
       .filter((b) => !b.end || b.end > from)
-      .map((b) => ({ track: rows(b.track), end: b.end })),
+      .map((b) => ({ track: rows(b.track), end: b.end, ...(b.label && {label:b.label}) })),
   }
 }
 export function html(r, full = false) {

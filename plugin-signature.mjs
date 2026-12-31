@@ -1,7 +1,7 @@
 import {createPublicKey, verify} from 'node:crypto'
 import {pack, unpack} from './whp.mjs'
 
-const publisher = createPublicKey(`-----BEGIN PUBLIC KEY-----
+export const publisher = createPublicKey(`-----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa9VL4JSt3jbVJVzvueYiK0iaOs2J
 ceo9HSOZfG+q8mrzBJLlmxgmA2gsRIVuMeLmCxH5kP5Ap5gFjn9FUas2ww==
 -----END PUBLIC KEY-----`)
