@@ -1,0 +1,30 @@
+{
+  "data": {
+    "schema": 1,
+    "items": [
+      {
+        "channel": "stable",
+        "minCore": "2.1.0",
+        "file": "UMAD-1.2.0.whp",
+        "sha256": "e6ec840fe5345e4ee0774451c4d6a6e4748fb74fdf8910e364160de27d75edec",
+        "id": "umad",
+        "version": "1.2.0",
+        "name": "妖星乱舞绝境战",
+        "changes": "补齐 P1 至 P5 局部伤害、末塔和地面结算，新增本影爆碎、紫色究极冲击波、真空波和死亡尖叫。P1 箭头标注放置者职业，恢复 P4 小队标记和倒计时。修复 ACT 位置记录乱序导致异三角漏画。",
+        "tag": "UMAD-1.2.0"
+      },
+      {
+        "channel": "stable",
+        "minCore": "2.2.0",
+        "file": "WhatHappen-2.2.0-win-x64.zip",
+        "sha256": "9f59865a61205cbcbc5c6984aeace14fe2c571ea164385983b81f6c67504ab4f",
+        "id": "core",
+        "version": "2.2.0",
+        "name": "WhatHappen",
+        "changes": "新增本体更新与副本插件发现，支持启动检查、正式版和测试版渠道。更新前校验签名及文件完整性，保留配置、已安装插件与回放。",
+        "tag": "v2.2.0"
+      }
+    ]
+  },
+  "signature": "C7LNAEgq5tFHwdcAJCKnFuF0caVMrFZ+dfFEDKWoM1ShSfnYq+agYhP/1oUSZhVlG8kq+Z1cZdJ8ttfMfvS3dg=="
+}
